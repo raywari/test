@@ -1,10 +1,10 @@
 {
-  "updated_at": 1796168437.499175,
-  "expires_at": 1796186437.499175,
+  "updated_at": 1796185230.48324,
+  "expires_at": 1796203230.48324,
   "ttl_seconds": 18000,
-  "url_expiry": 1796773237,
+  "url_expiry": 1796790030,
   "urls": {
-    "720p": "https://river-m9-pitix-d3117.rtbcdn.ru/stream/genetta-313.m9.rutube.ru/FVDqLDB6waMJc6ncuDcAzQ/1796773237/5c9327074e25ca86f3111d4085cbbb65/720p_stream.m3u8",
-    "360p": "https://river-m9-pitix-d3117.rtbcdn.ru/stream/genetta-313.m9.rutube.ru/FVDqLDB6waMJc6ncuDcAzQ/1796773237/5c9327074e25ca86f3111d4085cbbb65/360p_stream.m3u8"
+    "720p": "https://river-m9-pitix-d3117.rtbcdn.ru/stream/genetta-313.m9.rutube.ru/c_aOO91jJs1v3ByGrElTug/1796790030/5c9327074e25ca86f3111d4085cbbb65/720p_stream.m3u8",
+    "360p": "https://river-m9-pitix-d3117.rtbcdn.ru/stream/genetta-313.m9.rutube.ru/c_aOO91jJs1v3ByGrElTug/1796790030/5c9327074e25ca86f3111d4085cbbb65/360p_stream.m3u8"
   }
 }
