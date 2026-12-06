@@ -49,10 +49,9 @@ hls_out() { # $1=dir — окно 12x6с=72с, чтобы плеер переж�
         -hls_segment_filename "$LIVE/$1/seg_%05d.ts" "$LIVE/$1/index.m3u8"
 }
 
-# 720p канала Ю: перекод вниз (путь Азия<->Франкфурт проседает до 1.5 Мбит/с).
-# Пресет superfast (на 2-OCPU инстансе veryfast не влезает — 7 энкодеров давили load=8).
-# Жёсткий CBR (nal-hrd=cbr): битрейт константный, пиков нет.
-ENC720=(-c:v libx264 -preset superfast -threads 2 -b:v 1800k -maxrate 1800k -bufsize 3600k \
+# Единый 720p-энкод для всех каналов: вход = нативный 720 (1080 не трогаем),
+# 1500k CBR superfast (юзер: безопасно для 720p, минус трафик).
+ENC720=(-c:v libx264 -preset superfast -threads 2 -b:v 1500k -maxrate 1500k -bufsize 3000k \
     -x264-params "nal-hrd=cbr:force-cfr=1" \
     -force_key_frames "expr:gte(t,n_forced*6)" -c:a copy)
 # 1080p s2/s3: superfast 2800k CBR (запас CPU).
@@ -63,10 +62,7 @@ ENC1080=(-c:v libx264 -preset superfast -threads 2 -b:v 2800k -maxrate 2800k -bu
 ENC360=(-c:v libx264 -preset superfast -threads 1 -b:v 900k -maxrate 900k -bufsize 1800k \
     -x264-params "nal-hrd=cbr:force-cfr=1" -vf "scale=-2:360" \
     -force_key_frames "expr:gte(t,n_forced*6)" -c:a copy)
-# 720p: средняя ступень лестницы s2/s3 (энкод из топ-входа со скейлом вниз).
-ENC720S=(-c:v libx264 -preset superfast -threads 1 -b:v 1800k -maxrate 1800k -bufsize 3600k \
-    -x264-params "nal-hrd=cbr:force-cfr=1" -vf "scale=-2:720" \
-    -force_key_frames "expr:gte(t,n_forced*6)" -c:a copy)
+
 
 regen_root_playlist() { # корневой playlist.m3u: только реально живущие выходы
     local out f dir prefix res title logo fbres
@@ -134,7 +130,6 @@ plan_score() { # $1=master_body $2=variants -> сумма выбранных п�
         res=${v%%:*}; mode=${v##*:}
         case "$mode" in
             enc360)  sum=$((sum+360));  continue ;;
-            enc720s) sum=$((sum+720));  continue ;;
         esac
         read -r res _ <<< "$(pick_slot "$res" "$body")"
         [ -n "$res" ] && sum=$((sum+res))
@@ -191,26 +186,7 @@ run_rutube_stream() { # $1="id1 id2 ..." $2=prefix $3=fallback_title $4=вари
         local top_idx=""
         for v in $variants; do
             res=${v%%:*}; mode=${v##*:}
-            if [ "$mode" = "enc720s" ]; then
-                # Единственный выход 720p: вход = лучший вариант <=1080.
-                # 1080 -> энкод 720p (scale down); 720 -> копия натива; 360 -> копия (ремукс-деградация).
-                read -r sres surl <<< "$(pick_slot 1080 "$best_body")"
-                [ -z "$sres" ] && continue
-                if [ -z "${in_idx[$sres]:-}" ]; then
-                    ins+=(-user_agent "$UA" -reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 10 \
-                        -reconnect_on_http_error "404,410,429,500,502,503,504" -i "$surl")
-                    in_idx[$sres]=$idx; top_idx=$idx; top_res=$sres; idx=$((idx+1))
-                fi
-                mkdir -p "$LIVE/${prefix}_${res}"
-                if [ "$sres" = "1080" ]; then
-                    outs+=(-map "$top_idx" "${ENC720S[@]}" $(hls_out "${prefix}_${res}"))
-                else
-                    outs+=(-map "$top_idx" -c copy $(hls_out "${prefix}_${res}"))
-                fi
-                score=$((score + (sres > 720 ? 720 : sres)))
-                [ "$sres" != "$res" ] && mlines+="${prefix}_${res}=${sres}p"$'\n'
-                continue
-            fi
+
             read -r sres surl <<< "$(pick_slot "$res" "$best_body")"
             [ -z "$sres" ] && continue
             if [ -z "${in_idx[$sres]:-}" ]; then
@@ -280,9 +256,9 @@ nginx   # daemon-режим, слушает 127.0.0.1:8080 (см. nginx.conf)
 # деградация 720/360 = ремукс). Ю: энкод с нативного 720.
 run_rutube_stream "5c9327074e25ca86f3111d4085cbbb65" "u"  "Ю"                          "720:enc720" &
 sleep 4
-run_rutube_stream "300560a65014ec501a25b1f79df9ad90" "s2" "Rutube 24/7 (Кино и сериалы)" "720:enc720s" &
+run_rutube_stream "300560a65014ec501a25b1f79df9ad90" "s2" "Rutube 24/7 (Кино и сериалы)" "720:enc720" &
 sleep 4
-run_rutube_stream "b3019a8983105f5e33f038246f860c32" "s3" "Rutube 24/7 (канал №3)"      "720:enc720s" &
+run_rutube_stream "b3019a8983105f5e33f038246f860c32" "s3" "Rutube 24/7 (канал №3)"      "720:enc720" &
 sleep 4
 
 ( while true; do regen_root_playlist; sleep 30; done ) &
