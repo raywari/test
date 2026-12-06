@@ -57,7 +57,7 @@ ENC720=(-c:v libx264 -preset veryfast -b:v 1800k -maxrate 2000k -bufsize 3000k \
     -force_key_frames "expr:gte(t,n_forced*6)" -c:a copy)
 
 regen_root_playlist() { # корневой playlist.m3u: только реально живущие выходы
-    local out f dir prefix res title logo
+    local out f dir prefix res title logo fbres
     out="#EXTM3U"
     for f in "$LIVE"/*/index.m3u8; do
         [ -f "$f" ] || continue
@@ -71,75 +71,104 @@ regen_root_playlist() { # корневой playlist.m3u: только реаль
             s3) [ -z "$title" ] && title="Rutube 24/7 (канал №3)" ;;
             *)  [ -z "$title" ] && title="$prefix" ;;
         esac
-        out+=$'\n'"#EXTINF:-1 tvg-logo=\"$logo\",$title — ${res}p (relay)"$'\n'"live/$dir/index.m3u8"
+        fbres=""
+        [ -s "$LIVE/$prefix.map" ] && fbres=$(grep -m1 "^${dir}=" "$LIVE/$prefix.map" 2>/dev/null | cut -d= -f2)
+        out+=$'\n'"#EXTINF:-1 tvg-logo=\"$logo\",$title — ${res}p${fbres:+ → $fbres fallback} (relay)"$'\n'"live/$dir/index.m3u8"
     done
     printf '%s\n' "$out" > "$ROOT/playlist.m3u"
 }
 
+pick_slot() { # $1=слот (1080|720|360) $2=master_body -> "res url": лучший ≤ слота, иначе худший выше
+    local slot=$1 body=$2 res url bestres="" best="" upres="" up=""
+    for res in 1080 720 360; do
+        url=$(pick_variant "$body" "$res" || true)
+        [ -z "$url" ] && continue
+        if [ "$res" -le "$slot" ] 2>/dev/null; then
+            if [ -z "$bestres" ] || [ "$res" -gt "$bestres" ]; then bestres=$res; best=$url; fi
+        else
+            if [ -z "$upres" ] || [ "$res" -lt "$upres" ]; then upres=$res; up=$url; fi
+        fi
+    done
+    if [ -n "$bestres" ]; then echo "$bestres $best"; else echo "$upres $up"; fi
+}
+
+plan_score() { # $1=master_body $2=variants -> сумма выбранных под слоты разрешений (качество плана)
+    local body=$1 v res sum=0
+    for v in $2; do
+        read -r res _ <<< "$(pick_slot "${v%%:*}" "$body")"
+        [ -n "$res" ] && sum=$((sum+res))
+    done
+    echo $sum
+}
+
 run_rutube_stream() { # $1="id1 id2 ..." $2=prefix $3=fallback_title $4=варианты "1080:copy 720:copy 360:copy"
-    # Выбирает id с самым полным набором вариантов; если работаем не на полном наборе —
-    # раз в 90с перепроверяет источник и перезапускается, когда варианты вернутся.
+    # Слоты (1080/720/360) заполняются реальными вариантами: вниз к лучшему, вверх к худшему.
+    # Дубликаты не качаются дважды (один вход -> несколько выходов). Выбирается id с лучшим планом.
+    # Если набор неполный — раз в 90с перепроверяем и перезапускаемся на лучший план.
     local ids=$1 prefix=$2 fb=$3 variants=$4
-    local want v res mode id api master body got title
-    local ins outs idx best_have best_id best_api best_body fpid have api2 master2 body2 got2
+    local want wsum v res mode id api master body title
+    local ins outs idx best_have best_id best_api best_body fpid cand have api2 master2 body2
+    local sres surl mlines score
     want=$(echo $variants | wc -w)
+    wsum=0; for v in $variants; do wsum=$((wsum+${v%%:*})); done
     while true; do
-        best_have=0; best_id=""; best_api=""; best_body=""
+        best_have=-1; best_id=""; best_api=""; best_body=""
         for id in $ids; do
             api=$(fetch_api "$id" || true)
-            if [ "${#api}" -ge 100 ]; then
-                master=$(api_master "$api")
-                if [ -n "$master" ]; then
-                    body=$(fetch_master "$master" || true)
-                    got=0
-                    for v in $variants; do [ -n "$(pick_variant "$body" "${v%%:*}")" ] && got=$((got+1)); done
-                    if [ "$got" -gt "$best_have" ]; then
-                        best_have=$got; best_id=$id; best_api=$api; best_body=$body
-                    fi
-                    [ "$best_have" -eq "$want" ] && break
-                fi
-            fi
+            [ "${#api}" -lt 100 ] && { sleep 3; continue; }
+            master=$(api_master "$api")
+            [ -z "$master" ] && { sleep 3; continue; }
+            body=$(fetch_master "$master" || true)
+            cand=$(plan_score "$body" "$variants")
+            [ "$cand" -gt "$best_have" ] && { best_have=$cand; best_id=$id; best_api=$api; best_body=$body; }
+            [ "$best_have" -eq "$wsum" ] && break
             sleep 3
         done
-        if [ -z "$best_id" ] || [ "$best_have" -eq 0 ]; then
+        if [ -z "$best_id" ] || [ "$best_have" -le 0 ]; then
             echo "[$(date -u +%T)] $prefix: ни один id не дал вариантов, retry 15с"; sleep 15; continue
         fi
         title=$(api_title "$best_api"); [ -z "$title" ] && title="$fb"
         printf '%s' "$title" > "$LIVE/$prefix.title"
-        ins=(); outs=(); idx=0
+        ins=(); outs=(); idx=0; score=0; mlines=""
+        : > "$LIVE/$prefix.map"
+        local -A in_idx=()
         for v in $variants; do
             res=${v%%:*}; mode=${v##*:}
-            url=$(pick_variant "$best_body" "$res" || true)
-            [ -z "$url" ] && continue
-            mkdir -p "$LIVE/${prefix}_${res}"
-            ins+=(-user_agent "$UA" -reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5 -i "$url")
-            if [ "$mode" = "enc" ]; then
-                outs+=(-map "$idx" "${ENC720[@]}" $(hls_out "${prefix}_${res}"))
-            else
-                outs+=(-map "$idx" -c copy $(hls_out "${prefix}_${res}"))
+            read -r sres surl <<< "$(pick_slot "$res" "$best_body")"
+            [ -z "$sres" ] && continue
+            if [ -z "${in_idx[$sres]:-}" ]; then
+                ins+=(-user_agent "$UA" -reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5 -i "$surl")
+                in_idx[$sres]=$idx; idx=$((idx+1))
             fi
-            idx=$((idx+1))
+            mkdir -p "$LIVE/${prefix}_${res}"
+            if [ "$mode" = "enc" ] && [ "$sres" = "720" ]; then
+                outs+=(-map "${in_idx[$sres]}" "${ENC720[@]}" $(hls_out "${prefix}_${res}"))
+            else
+                outs+=(-map "${in_idx[$sres]}" -c copy $(hls_out "${prefix}_${res}"))
+            fi
+            score=$((score+sres))
+            [ "$sres" != "$res" ] && mlines+="${prefix}_${res}=${sres}p"$'\n'
         done
-        echo "[$(date -u +%T)] $prefix ($title): ffmpeg, вариантов $idx/$want (id=${best_id:0:8})"
+        printf '%s' "$mlines" > "$LIVE/$prefix.map"
+        echo "[$(date -u +%T)] $prefix ($title): ffmpeg, слотов $idx (score=$score/$wsum, id=${best_id:0:8})"
         ffmpeg -hide_banner -loglevel warning -nostdin "${ins[@]}" "${outs[@]}" &
         fpid=$!
         while kill -0 $fpid 2>/dev/null; do
-            if [ "$idx" -lt "$want" ]; then
+            if [ "$score" -lt "$wsum" ]; then
                 sleep 90
-                got2=0
+                cand=0
                 for id in $ids; do
                     api2=$(fetch_api "$id" || true)
                     [ "${#api2}" -lt 100 ] && continue
                     master2=$(api_master "$api2"); [ -z "$master2" ] && continue
                     body2=$(fetch_master "$master2" || true)
-                    have=0
-                    for v in $variants; do [ -n "$(pick_variant "$body2" "${v%%:*}")" ] && have=$((have+1)); done
-                    [ "$have" -gt "$got2" ] && got2=$have
-                    [ "$got2" -gt "$idx" ] && break
+                    have=$(plan_score "$body2" "$variants")
+                    [ "$have" -gt "$cand" ] && cand=$have
+                    [ "$cand" -gt "$score" ] && break
                     sleep 3
                 done
-                if [ "$got2" -gt "$idx" ]; then
-                    echo "[$(date -u +%T)] $prefix: источник вернул вариантов $got2 (было $idx) — перезапуск ffmpeg"
+                if [ "$cand" -gt "$score" ]; then
+                    echo "[$(date -u +%T)] $prefix: источник улучшил набор (score $cand>$score) — перезапуск ffmpeg"
                     kill "$fpid" 2>/dev/null
                 fi
             else
