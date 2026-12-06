@@ -200,6 +200,12 @@ def build_epg_xml(yu_items, histories):
                      f'<desc lang="ru">{escape(desc)}</desc>'
                      f'<category lang="ru">{CATS[cid]}</category>'
                      f'<icon src="{LOGOS[cid]}"/></programme>')
+    # Канарейка: парсер Lampa IPTV теряет ПОСЛЕДНИЙ канал файла (буфер не пишется на 'end').
+    # Завершающая программа-приманка заставляет его записать предыдущий канал (s3).
+    canary_start = now_utc + timedelta(days=3)
+    x.append(f'<programme start="{canary_start.astimezone(MSK).strftime("%Y%m%d%H%M%S +0300")}" '
+             f'stop="{(canary_start + timedelta(hours=1)).astimezone(MSK).strftime("%Y%m%d%H%M%S +0300")}" channel="u">'
+             f'<title lang="ru">.</title><desc lang="ru">.</desc></programme>')
     x.append("</tv>")
     return "\n".join(x)
 
