@@ -191,21 +191,24 @@ run_rutube_stream() { # $1="id1 id2 ..." $2=prefix $3=fallback_title $4=вари
         local top_idx=""
         for v in $variants; do
             res=${v%%:*}; mode=${v##*:}
-            if [ "$mode" = "enc360" ]; then
-                # 360p всегда энкодится из лучшего (первого) входа — единый таймлайн для ABR
-                if [ -z "$top_idx" ]; then continue; fi
-                mkdir -p "$LIVE/${prefix}_${res}"
-                outs+=(-map "$top_idx" "${ENC360[@]}" $(hls_out "${prefix}_${res}"))
-                score=$((score+360))
-                continue
-            fi
             if [ "$mode" = "enc720s" ]; then
-                # 720p — средняя ступень ABR, тоже энкод из топ-входа (со скейлом).
-                # Апскейл 360p->720p смысла не имеет — ступень пропускаем.
-                if [ -z "$top_idx" ] || [ "${top_res:-}" = "360" ]; then continue; fi
+                # Единственный выход 720p: вход = лучший вариант <=1080.
+                # 1080 -> энкод 720p (scale down); 720 -> копия натива; 360 -> копия (ремукс-деградация).
+                read -r sres surl <<< "$(pick_slot 1080 "$best_body")"
+                [ -z "$sres" ] && continue
+                if [ -z "${in_idx[$sres]:-}" ]; then
+                    ins+=(-user_agent "$UA" -reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 10 \
+                        -reconnect_on_http_error "404,410,429,500,502,503,504" -i "$surl")
+                    in_idx[$sres]=$idx; top_idx=$idx; top_res=$sres; idx=$((idx+1))
+                fi
                 mkdir -p "$LIVE/${prefix}_${res}"
-                outs+=(-map "$top_idx" "${ENC720S[@]}" $(hls_out "${prefix}_${res}"))
-                score=$((score+720))
+                if [ "$sres" = "1080" ]; then
+                    outs+=(-map "$top_idx" "${ENC720S[@]}" $(hls_out "${prefix}_${res}"))
+                else
+                    outs+=(-map "$top_idx" -c copy $(hls_out "${prefix}_${res}"))
+                fi
+                score=$((score + (sres > 720 ? 720 : sres)))
+                [ "$sres" != "$res" ] && mlines+="${prefix}_${res}=${sres}p"$'\n'
                 continue
             fi
             read -r sres surl <<< "$(pick_slot "$res" "$best_body")"
@@ -273,12 +276,13 @@ run_rutube_stream() { # $1="id1 id2 ..." $2=prefix $3=fallback_title $4=вари
 nginx   # daemon-режим, слушает 127.0.0.1:8080 (см. nginx.conf)
 
 # потоки: Ю (720-энкод + 360-энкод), два rutube 24/7 (1080/720/360 — энкоды одного входа)
-run_rutube_stream "5c9327074e25ca86f3111d4085cbbb65" "u"  "Ю"                          "720:enc720 360:enc360" &
+# Один 720p-выход на канал (юзер: 1080/360 убраны; энкод только с натива 1080,
+# деградация 720/360 = ремукс). Ю: энкод с нативного 720.
+run_rutube_stream "5c9327074e25ca86f3111d4085cbbb65" "u"  "Ю"                          "720:enc720" &
 sleep 4
-# Лестница 1080->360 (720-ступень снята: на 2 OCPU семь энкодеров давили load=8).
-run_rutube_stream "300560a65014ec501a25b1f79df9ad90" "s2" "Rutube 24/7 (Кино и сериалы)" "1080:enc1080 360:enc360" &
+run_rutube_stream "300560a65014ec501a25b1f79df9ad90" "s2" "Rutube 24/7 (Кино и сериалы)" "720:enc720s" &
 sleep 4
-run_rutube_stream "b3019a8983105f5e33f038246f860c32" "s3" "Rutube 24/7 (канал №3)"      "1080:enc1080 360:enc360" &
+run_rutube_stream "b3019a8983105f5e33f038246f860c32" "s3" "Rutube 24/7 (канал №3)"      "720:enc720s" &
 sleep 4
 
 ( while true; do regen_root_playlist; sleep 30; done ) &
