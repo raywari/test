@@ -184,9 +184,11 @@ def build_epg_xml(yu_items, histories):
     x = ['<?xml version="1.0" encoding="UTF-8"?>',
          '<tv generator-info-name="u-relay-epg" source-info-name="relay">']
     for cid in ("u", "s2", "s3"):
+        # lang="ru" ОБЯЗАТЕЛЕН: парсер Lampa IPTV требует атрибут у display-name
+        # (регексп <display-name[^>]+> не матчит тег без атрибутов)
         x.append(f'<channel id="{cid}">'
-                 f'<display-name>{NAMES[cid]}</display-name>'
-                 f'<display-name>{NAMES[cid]} ABR</display-name>'
+                 f'<display-name lang="ru">{NAMES[cid]}</display-name>'
+                 f'<display-name lang="ru">{NAMES[cid]} ABR</display-name>'
                  f'<icon src="{LOGOS[cid]}"/><url>https://rutube.ru</url></channel>')
     for cid in ("u", "s2", "s3"):
         for s, e, t in sorted(progs[cid]):
