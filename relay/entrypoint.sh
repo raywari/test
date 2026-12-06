@@ -26,15 +26,20 @@ fetch_api() { # $1=video_id -> тело API (в нём и title, и ссылка
 }
 
 api_master() { # $1=api_body -> master url
-    printf '%s' "$1" | grep -oE 'https://[^"]+\.m3u8[^"]*' | head -1 | sed 's/\\u0026/\&/g' | tr -d '"'
+    # Приоритет: master_playlist_url -> livestream-мастер (Rutub переехал туда для части каналов)
+    local m
+    m=$(printf '%s' "$1" | grep -oE '"master_playlist_url":"https://[^"]+\.m3u8[^"]*"' | head -1 | cut -d'"' -f4)
+    [ -z "$m" ] && m=$(printf '%s' "$1" | grep -oE 'https://bl\.rutube\.ru/livestream/[^"]+\.m3u8[^"]*' | head -1)
+    [ -z "$m" ] && m=$(printf '%s' "$1" | grep -oE 'https://[^"]+\.m3u8[^"]*' | head -1)
+    printf '%s' "$m" | sed 's/\\u0026/\&/g' | tr -d '"'
 }
 
 api_title() { # $1=api_body -> название канала
     printf '%s' "$1" | grep -oE '"title":"[^"]{0,120}"' | head -1 | cut -d'"' -f4
 }
 
-fetch_master() { # $1=master url -> тело мастера
-    curl -s -m 30 -x "$PROXY" -A "$UA" -H "Referer: https://rutube.ru/" "$1"
+fetch_master() { # $1=master url -> тело мастера (Origin обязателен: livestream-хост без него 403)
+    curl -s -m 30 -x "$PROXY" -A "$UA" -H "Referer: https://rutube.ru/" -H "Origin: https://rutube.ru" -H "Accept: */*" "$1"
 }
 
 pick_variant() { # $1=master_body $2=разрешение -> URL варианта
