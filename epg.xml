@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tv>
+<channel id="u"><display-name>Ю</display-name></channel>
+<channel id="s2"><display-name>Фильмач</display-name></channel>
+<channel id="s3"><display-name>Анимач</display-name></channel>
+<programme start="20261206150000 +0000" stop="20261206180500 +0000" channel="u"><title>Дом-2. Новая жизнь</title></programme>
+<programme start="20261206180500 +0000" stop="20261206210500 +0000" channel="u"><title>Измены</title></programme>
+<programme start="20261206150356 +0000" stop="20261206210356 +0000" channel="s2"><title>Задание (2025) — серия 1</title></programme>
+<programme start="20261206160149 +0000" stop="20261206220149 +0000" channel="s3"><title>Тёмная луна: Кровавый алтарь (2026) — серия 1</title></programme>
+</tv>
