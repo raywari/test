@@ -1,0 +1,10 @@
+services:
+  u-relay:
+    build: .
+    container_name: u-relay
+    # host-сеть + nginx на 127.0.0.1:8080 => докер не трогает iptables/фаервол вообще
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      # другой канал Rutube: подставь свой VIDEO_ID
+      - VIDEO_ID=5c9327074e25ca86f3111d4085cbbb65
