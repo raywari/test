@@ -3,7 +3,6 @@
 <channel id="u"><display-name>Ю</display-name></channel>
 <channel id="s2"><display-name>Фильмач</display-name></channel>
 <channel id="s3"><display-name>Анимач</display-name></channel>
-<programme start="20261206105500 +0300" stop="20261206115500 +0300" channel="u"><title>Мама в 16</title></programme>
 <programme start="20261206115500 +0300" stop="20261206130000 +0300" channel="u"><title>Мама в 16</title></programme>
 <programme start="20261206130000 +0300" stop="20261206143500 +0300" channel="u"><title>Дорогая, я забил</title></programme>
 <programme start="20261206143500 +0300" stop="20261206160500 +0300" channel="u"><title>Мама в 16</title></programme>
@@ -19,7 +18,6 @@
 <programme start="20261207024000 +0300" stop="20261207033500 +0300" channel="u"><title>Моя свекровь — монстр</title></programme>
 <programme start="20261207033500 +0300" stop="20261207043000 +0300" channel="u"><title>Моя свекровь — монстр</title></programme>
 <programme start="20261207043000 +0300" stop="20261207073000 +0300" channel="u"><title>Моя свекровь — монстр</title></programme>
-<programme start="20261206044912 +0300" stop="20261206053556 +0300" channel="s2"><title>День первый (2026) — серия 1</title></programme>
 <programme start="20261206053556 +0300" stop="20261206063647 +0300" channel="s2"><title>1923 (2022) — серия 1</title></programme>
 <programme start="20261206063647 +0300" stop="20261206072446 +0300" channel="s2"><title>1923 (2022) — серия 2</title></programme>
 <programme start="20261206072446 +0300" stop="20261206082617 +0300" channel="s2"><title>Патрик Мелроуз (2018) — серия 1</title></programme>
@@ -39,8 +37,8 @@
 <programme start="20261206163440 +0300" stop="20261206180356 +0300" channel="s2"><title>Комиссар Рекс</title></programme>
 <programme start="20261206180356 +0300" stop="20261206190959 +0300" channel="s2"><title>Задание (2025) — серия 1</title></programme>
 <programme start="20261206190959 +0300" stop="20261206195704 +0300" channel="s2"><title>Земля греха (2026) — серия 1</title></programme>
-<programme start="20261206195704 +0300" stop="20261206204358 +0300" channel="s2"><title>Бэкстром (2015) — серия 1</title></programme>
-<programme start="20261206140959 +0300" stop="20261206143420 +0300" channel="s3"><title>Плеяда семи звёзд (2018) — серия 1</title></programme>
+<programme start="20261206195704 +0300" stop="20261206203806 +0300" channel="s2"><title>Бэкстром (2015) — серия 1</title></programme>
+<programme start="20261206203806 +0300" stop="20261206212457 +0300" channel="s2"><title>Бангкок Хилтон (1989) — серия 1</title></programme>
 <programme start="20261206143420 +0300" stop="20261206145811 +0300" channel="s3"><title>Ханаори хочет драться даже после перерождения (2026) — серия 1</title></programme>
 <programme start="20261206145811 +0300" stop="20261206151519 +0300" channel="s3"><title>Повелитель духов (2026) — серия 1</title></programme>
 <programme start="20261206151519 +0300" stop="20261206153428 +0300" channel="s3"><title>Повелитель духов (2026) — серия 2</title></programme>
@@ -55,5 +53,7 @@
 <programme start="20261206190149 +0300" stop="20261206192512 +0300" channel="s3"><title>Тёмная луна: Кровавый алтарь (2026) — серия 1</title></programme>
 <programme start="20261206192512 +0300" stop="20261206194807 +0300" channel="s3"><title>Один танец (2025) — серия 1</title></programme>
 <programme start="20261206194807 +0300" stop="20261206201339 +0300" channel="s3"><title>Макросс (1982) — серия 1</title></programme>
-<programme start="20261206201339 +0300" stop="20261206203750 +0300" channel="s3"><title>Макросс (1982) — серия 2</title></programme>
+<programme start="20261206201339 +0300" stop="20261206203744 +0300" channel="s3"><title>Макросс (1982) — серия 2</title></programme>
+<programme start="20261206203744 +0300" stop="20261206210148 +0300" channel="s3"><title>Макросс (1982) — серия 3</title></programme>
+<programme start="20261206210148 +0300" stop="20261206212552 +0300" channel="s3"><title>Бездарь в старшей школе магии (2014) — серия 1</title></programme>
 </tv>
