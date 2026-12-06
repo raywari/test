@@ -17,14 +17,8 @@ LOGO_FILMACH = "https://pic.rtbcdn.ru/user/d0/24/d02422c0078c8517a1a4c2678a25529
 LOGO_ANIMACH = "https://pic.rtbcdn.ru/user/3c/0b/3c0babf7d93dab49051fd17c08b634b1.jpg"
 OUT = "relay-playlist.m3u"
 STREAMS = [
-    ("Ю 720p", "live/u_720/index.m3u8", LOGO_U, "u"),
-    ("Ю 360p", "live/u_360/index.m3u8", LOGO_U, "u"),
-    ("Ю 450p", "live/u_450/index.m3u8", LOGO_U, "u"),
-    ("Фильмач 1080p", "live/s2_1080/index.m3u8", LOGO_FILMACH, "s2"),
-    ("Фильмач 360p", "live/s2_360/index.m3u8", LOGO_FILMACH, "s2"),
-    ("Анимач 1080p", "live/s3_1080/index.m3u8", LOGO_ANIMACH, "s3"),
-    ("Анимач 360p", "live/s3_360/index.m3u8", LOGO_ANIMACH, "s3"),
     ("Ю ABR", "live/u_master.m3u8", LOGO_U, "u"),
+    ("Ю 450p", "live/u_450/index.m3u8", LOGO_U, "u"),
     ("Фильмач ABR", "live/s2_master.m3u8", LOGO_FILMACH, "s2"),
     ("Анимач ABR", "live/s3_master.m3u8", LOGO_ANIMACH, "s3"),
 ]
