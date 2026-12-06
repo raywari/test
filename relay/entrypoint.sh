@@ -95,21 +95,20 @@ regen_root_playlist() { # корневой playlist.m3u: только реаль
         out+=$'\n'"#EXTINF:-1 tvg-logo=\"$logo\",$title — ${res}p${fbres:+ → $fbres fallback}${nowtxt:+ · $nowtxt} (relay)"$'\n'"live/$dir/index.m3u8"
     done
     # master-плейлисты ABR: один URL на канал, плеер сам переключает качество.
-    # Лестница: 1080 -> 720 -> 360 (при провале скорости), средняя ступень = 720-энкод.
+    # Лестница: 1080 -> 720 -> 360 (при провале скорости); в мастер пишутся
+    # только реально существующие ступени (при деградации часть выпадает).
     for m in u s2 s3; do
-        top=$([ "$m" = u ] && echo 720 || echo 1080)
         { echo "#EXTM3U"; echo "#EXT-X-VERSION:3"
-          if [ "$m" = u ]; then
-              echo '#EXT-X-STREAM-INF:BANDWIDTH=2100000,RESOLUTION=1280x720'
-              echo "u_720/index.m3u8"
-          else
-              echo '#EXT-X-STREAM-INF:BANDWIDTH=3200000,RESOLUTION=1920x1080'
-              echo "${m}_1080/index.m3u8"
-              echo '#EXT-X-STREAM-INF:BANDWIDTH=2100000,RESOLUTION=1280x720'
-              echo "${m}_720/index.m3u8"
-          fi
-          echo '#EXT-X-STREAM-INF:BANDWIDTH=1100000,RESOLUTION=640x360'
-          echo "${m}_360/index.m3u8"; } > "$LIVE/${m}_master.m3u8"
+          for step in 1080 720 360; do
+              [ "$m" = u ] && [ "$step" = 1080 ] && continue
+              [ -s "$LIVE/${m}_${step}/index.m3u8" ] || continue
+              case "$step" in
+                  1080) echo '#EXT-X-STREAM-INF:BANDWIDTH=3200000,RESOLUTION=1920x1080';;
+                  720)  echo '#EXT-X-STREAM-INF:BANDWIDTH=2100000,RESOLUTION=1280x720';;
+                  360)  echo '#EXT-X-STREAM-INF:BANDWIDTH=1100000,RESOLUTION=640x360';;
+              esac
+              echo "${m}_${step}/index.m3u8"
+          done; } > "$LIVE/${m}_master.m3u8"
         title=""; [ -s "$LIVE/$m.title" ] && title=$(cat "$LIVE/$m.title")
         case "$m" in u) title="Ю";; s2) [ -z "$title" ] && title="Rutube 24/7 (Кино и сериалы)";; s3) [ -z "$title" ] && title="Rutube 24/7 (канал №3)";; esac
         nowtxt=""
@@ -206,8 +205,9 @@ run_rutube_stream() { # $1="id1 id2 ..." $2=prefix $3=fallback_title $4=вари
                 continue
             fi
             if [ "$mode" = "enc720s" ]; then
-                # 720p — средняя ступень ABR, тоже энкод из топ-входа (со скейлом)
-                if [ -z "$top_idx" ]; then continue; fi
+                # 720p — средняя ступень ABR, тоже энкод из топ-входа (со скейлом).
+                # Апскейл 360p->720p смысла не имеет — ступень пропускаем.
+                if [ -z "$top_idx" ] || [ "${top_res:-}" = "360" ]; then continue; fi
                 mkdir -p "$LIVE/${prefix}_${res}"
                 outs+=(-map "$top_idx" "${ENC720S[@]}" $(hls_out "${prefix}_${res}"))
                 score=$((score+720))
@@ -218,7 +218,7 @@ run_rutube_stream() { # $1="id1 id2 ..." $2=prefix $3=fallback_title $4=вари
             if [ -z "${in_idx[$sres]:-}" ]; then
                 ins+=(-user_agent "$UA" -reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 10 \
                     -reconnect_on_http_error "404,410,429,500,502,503,504" -i "$surl")
-                in_idx[$sres]=$idx; top_idx=$idx; idx=$((idx+1))
+                in_idx[$sres]=$idx; top_idx=$idx; top_res=$sres; idx=$((idx+1))
             fi
             mkdir -p "$LIVE/${prefix}_${res}"
             if [ "$mode" = "enc720" ] && [ "$sres" = "720" ]; then
