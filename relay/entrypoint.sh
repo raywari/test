@@ -55,10 +55,13 @@ hls_out() { # $1=dir — окно 12x6с=72с, чтобы плеер переж�
 }
 
 # 720p канала Ю: перекод вниз (путь Азия<->Франкфурт проседает до 1.5 Мбит/с).
-# Пресет veryfast — на ступень лучше 1080-энкодов (720p дешевле в CPU, запас позволяет).
-ENC720=(-c:v libx264 -preset veryfast -threads 2 -b:v 1800k -maxrate 2000k -bufsize 3000k \
+# Пресет veryfast (mbtree) + жёсткий CBR (nal-hrd=cbr): битрейт константный,
+# пиков нет -> телевизору нечему буферизоваться при резкой смене кадров.
+ENC720=(-c:v libx264 -preset veryfast -threads 2 -b:v 1800k -maxrate 1800k -bufsize 3600k \
+    -x264-params "nal-hrd=cbr:force-cfr=1" \
     -force_key_frames "expr:gte(t,n_forced*6)" -c:a copy)
-ENC1080=(-c:v libx264 -preset veryfast -threads 2 -b:v 2800k -maxrate 3000k -bufsize 4500k \
+ENC1080=(-c:v libx264 -preset veryfast -threads 2 -b:v 2800k -maxrate 2800k -bufsize 5600k \
+    -x264-params "nal-hrd=cbr:force-cfr=1" \
     -force_key_frames "expr:gte(t,n_forced*6)" -c:a copy)
 
 regen_root_playlist() { # корневой playlist.m3u: только реально живущие выходы
