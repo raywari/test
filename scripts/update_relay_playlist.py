@@ -33,16 +33,11 @@ def main() -> int:
         print(f"Ошибка: нужен URL вида https://<xxx>.trycloudflare.com, got: {url!r}", file=sys.stderr)
         return 1
 
-    if os.path.exists(OUT):
-        cur = open(OUT, encoding="utf-8").read()
-        if url in cur:
-            print(f"relay-playlist.m3u уже указывает на {url} — без изменений")
-            return 0
-
+    # Записываем всегда; публикация решает по git diff, пушить или нет.
     base = f'#EXTINF:-1 tvg-id="u" tvg-name="Ю" tvg-logo="{LOGO}" group-title="Развлекательные"'
     lines = ['#EXTM3U url-tvg="http://www.teleguide.info/download/new3/xmltv.xml.gz"']
-    for res, src, path in STREAMS:
-        lines.append(f"{base},Ю — {res} ({src})")
+    for label, path in STREAMS:
+        lines.append(f"{base},{label}")
         lines.append(f"{url}/{path}")
     with open(OUT, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
