@@ -4,7 +4,7 @@
 #   u720/u360 — Rutube live (VIDEO_ID): API+master через VLESS-прокси (PROXY),
 #               сам CDN (rtbcdn.ru) забирается напрямую (не геоблокнут)
 #   u450      — zabava-зеркало CH_U (dmi3y-tv.online), напрямую
-# Все потоки ремуксятся без перекодирования (-c copy) — CPU не грузим.
+# u720 перекодируется до ~1.8 Мбит/с (x264 ultrafast, CPU ок), u360/u450 — remux (-c copy).
 set -u
 
 UA="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
@@ -49,10 +49,15 @@ fetch_zabava() { # напрямую, без прокси; берём лучши�
     case "$line" in http*) echo "$line" ;; *) echo "${ZABAVA_URL%/*}/${line}" ;; esac
 }
 
-hls_out() { # $1=dir
-    echo -f hls -hls_time 4 -hls_list_size 6 -hls_flags delete_segments+append_list \
+hls_out() { # $1=dir — окно 12x6с=72с, чтобы плеер переживал просадки канала
+    echo -f hls -hls_time 6 -hls_list_size 12 -hls_flags delete_segments+append_list \
         -hls_segment_filename "$LIVE/$1/seg_%05d.ts" "$LIVE/$1/index.m3u8"
 }
+
+# 720p перекодируется вниз до ~1.8 Мбит/с (x264 ultrafast) — путь Азия<->Франкфурт
+# проседает до 1.5 Мбит/с, оригинальные ~3.5 Мбит/с плеер не успевает.
+ENC720=(-c:v libx264 -preset ultrafast -b:v 1800k -maxrate 2000k -bufsize 3000k \
+    -force_key_frames "expr:gte(t,n_forced*6)" -c:a copy)
 
 nginx   # daemon-режим, слушает 127.0.0.1:8080 (см. nginx.conf)
 
@@ -67,7 +72,7 @@ while true; do
     # CDN rutube забираем напрямую (rtbcdn не геоблокнут), прокси нужен только для API
     if [ -n "$R720" ]; then
         ins+=(-user_agent "$UA" -reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5 -i "$R720")
-        outs+=(-map "$idx" -c copy $(hls_out u720)); idx=$((idx+1))
+        outs+=(-map "$idx" "${ENC720[@]}" $(hls_out u720)); idx=$((idx+1))
     fi
     if [ -n "$R360" ]; then
         ins+=(-user_agent "$UA" -reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5 -i "$R360")
