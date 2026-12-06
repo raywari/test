@@ -52,11 +52,10 @@ hls_out() { # $1=dir — окно 12x6с=72с, чтобы плеер переж�
 }
 
 # 720p канала Ю: перекод вниз (путь Азия<->Франкфурт проседает до 1.5 Мбит/с).
-# 1080p s2/s3: реэнкод до 2800k. Энкодеры с threads=2: 5 энкодов на 4 ядрах иначе
-# устраивают thread-шторм (load 9+) из-за авто-тредов x264.
+# 1080p s2/s3: реэнкод до 2800k (энкод с чистым таймлайном + threads=2 против thread-шторма).
 ENC720=(-c:v libx264 -preset superfast -threads 2 -b:v 1800k -maxrate 2000k -bufsize 3000k \
     -force_key_frames "expr:gte(t,n_forced*6)" -c:a copy)
-ENC1080=(-c:v libx264 -preset ultrafast -threads 2 -b:v 2800k -maxrate 3000k -bufsize 4500k \
+ENC1080=(-c:v libx264 -preset superfast -threads 2 -b:v 2800k -maxrate 3000k -bufsize 4500k \
     -force_key_frames "expr:gte(t,n_forced*6)" -c:a copy)
 
 regen_root_playlist() { # корневой playlist.m3u: только реально живущие выходы
@@ -238,9 +237,9 @@ nginx   # daemon-режим, слушает 127.0.0.1:8080 (см. nginx.conf)
 # потоки: Ю (720=перекод fast, 360=copy), два rutube 24/7 (все copy), zabava
 run_rutube_stream "5c9327074e25ca86f3111d4085cbbb65" "u"  "Ю"                          "720:enc720 360:copy" &
 sleep 4
-run_rutube_stream "300560a65014ec501a25b1f79df9ad90" "s2" "Rutube 24/7 (Кино и сериалы)" "1080:copy 720:enc720 360:copy" &
+run_rutube_stream "300560a65014ec501a25b1f79df9ad90" "s2" "Rutube 24/7 (Кино и сериалы)" "1080:enc1080 720:copy 360:copy" &
 sleep 4
-run_rutube_stream "b3019a8983105f5e33f038246f860c32" "s3" "Rutube 24/7 (канал №3)"      "1080:copy 720:enc720 360:copy" &
+run_rutube_stream "b3019a8983105f5e33f038246f860c32" "s3" "Rutube 24/7 (канал №3)"      "1080:enc1080 720:copy 360:copy" &
 sleep 4
 run_zabava &
 
