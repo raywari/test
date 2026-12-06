@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <tv>
-<channel id="u"><display-name>Ю</display-name></channel>
-<channel id="s2"><display-name>Фильмач</display-name></channel>
-<channel id="s3"><display-name>Анимач</display-name></channel>
+<channel id="u"><display-name>Ю</display-name><display-name>Ю ABR</display-name></channel>
+<channel id="s2"><display-name>Фильмач</display-name><display-name>Фильмач ABR</display-name></channel>
+<channel id="s3"><display-name>Анимач</display-name><display-name>Анимач ABR</display-name></channel>
 <programme start="20261206115500 +0300" stop="20261206130000 +0300" channel="u"><title>Мама в 16</title></programme>
 <programme start="20261206130000 +0300" stop="20261206143500 +0300" channel="u"><title>Дорогая, я забил</title></programme>
 <programme start="20261206143500 +0300" stop="20261206160500 +0300" channel="u"><title>Мама в 16</title></programme>
