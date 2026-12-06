@@ -3,7 +3,6 @@
 <channel id="u"><display-name>Ю</display-name></channel>
 <channel id="s2"><display-name>Фильмач</display-name></channel>
 <channel id="s3"><display-name>Анимач</display-name></channel>
-<programme start="20261206103000 +0300" stop="20261206105500 +0300" channel="u"><title>Правда или хайп?</title></programme>
 <programme start="20261206105500 +0300" stop="20261206115500 +0300" channel="u"><title>Мама в 16</title></programme>
 <programme start="20261206115500 +0300" stop="20261206130000 +0300" channel="u"><title>Мама в 16</title></programme>
 <programme start="20261206130000 +0300" stop="20261206143500 +0300" channel="u"><title>Дорогая, я забил</title></programme>
@@ -41,7 +40,6 @@
 <programme start="20261206180356 +0300" stop="20261206190959 +0300" channel="s2"><title>Задание (2025) — серия 1</title></programme>
 <programme start="20261206190959 +0300" stop="20261206195704 +0300" channel="s2"><title>Земля греха (2026) — серия 1</title></programme>
 <programme start="20261206195704 +0300" stop="20261206204358 +0300" channel="s2"><title>Бэкстром (2015) — серия 1</title></programme>
-<programme start="20261206134719 +0300" stop="20261206140959 +0300" channel="s3"><title>Рубаки (1995) — серия 3</title></programme>
 <programme start="20261206140959 +0300" stop="20261206143420 +0300" channel="s3"><title>Плеяда семи звёзд (2018) — серия 1</title></programme>
 <programme start="20261206143420 +0300" stop="20261206145811 +0300" channel="s3"><title>Ханаори хочет драться даже после перерождения (2026) — серия 1</title></programme>
 <programme start="20261206145811 +0300" stop="20261206151519 +0300" channel="s3"><title>Повелитель духов (2026) — серия 1</title></programme>
@@ -56,5 +54,6 @@
 <programme start="20261206183807 +0300" stop="20261206190149 +0300" channel="s3"><title>Актёры города Мекаку (2014) — серия 1</title></programme>
 <programme start="20261206190149 +0300" stop="20261206192512 +0300" channel="s3"><title>Тёмная луна: Кровавый алтарь (2026) — серия 1</title></programme>
 <programme start="20261206192512 +0300" stop="20261206194807 +0300" channel="s3"><title>Один танец (2025) — серия 1</title></programme>
-<programme start="20261206194807 +0300" stop="20261206201158 +0300" channel="s3"><title>Макросс (1982) — серия 1</title></programme>
+<programme start="20261206194807 +0300" stop="20261206201339 +0300" channel="s3"><title>Макросс (1982) — серия 1</title></programme>
+<programme start="20261206201339 +0300" stop="20261206203750 +0300" channel="s3"><title>Макросс (1982) — серия 2</title></programme>
 </tv>
