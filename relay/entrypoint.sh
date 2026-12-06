@@ -1,16 +1,14 @@
 #!/bin/bash
-# Ретранслятор: канал Ю + два rutube 24/7-потока + zabava-зеркало -> локальный HLS на 127.0.0.1:8080
+# Ретранслятор: канал Ю + два rutube 24/7-потока -> локальный HLS на 127.0.0.1:8080
 # Источники:
 #   Rutube live: API+мастер через VLESS-прокси (PROXY), сам CDN (rtbcdn.ru) напрямую (не геоблокнут).
 #                Один API-запрос на цикл потока — title и все варианты берутся из одного ответа.
-#   u450       — zabava-зеркало CH_U (dmi3y-tv.online), напрямую
-# Перекод: только u720 (Ю) — x264 preset fast ~1.8 Мбит/с (путь Азия<->Франкфурт проседает).
-# Остальные выходы — remux (-c copy). Окно HLS у всех: 6с x 12 = 72с.
+# Перекод: ABR-лестницы, все ступени из одного входа (единый таймлайн, без микрофризов при переключении).
+# Окно HLS у всех: 6с x 12 = 72с.
 set -u
 
 UA="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 PROXY="${PROXY:-http://127.0.0.1:10809}"          # http-inbound xray (см. setup_vless.py)
-ZABAVA_URL="${ZABAVA_URL:-http://dmi3y-tv.online/hls/zabava/CH_U.m3u8}"
 LOGO_U="https://pic.rtbcdn.ru/user/aa/d1/aad18574ca01169022fd46514b0c69ed.jpg"
 
 ROOT=/usr/share/nginx/html
@@ -44,14 +42,6 @@ fetch_master() { # $1=master url -> тело мастера (Origin обязат
 
 pick_variant() { # $1=master_body $2=разрешение -> URL варианта
     printf '%s\n' "$1" | grep -E "/${2}p[^/ ]*\.m3u8" | head -1 | tr -d '\r' | xargs
-}
-
-fetch_zabava() { # напрямую, без прокси; берём лучший вариант
-    local manifest line
-    manifest=$(curl -s -m 25 -A "$UA" "$ZABAVA_URL")
-    line=$(printf '%s\n' "$manifest" | grep -E '\.m3u8' | grep -v '^#' | head -1 | tr -d '\r' | xargs)
-    [ -z "$line" ] && return 1
-    case "$line" in http*) echo "$line" ;; *) echo "${ZABAVA_URL%/*}/${line}" ;; esac
 }
 
 hls_out() { # $1=dir — окно 12x6с=72с, чтобы плеер переживал просадки канала
@@ -88,7 +78,7 @@ regen_root_playlist() { # корневой playlist.m3u: только реаль
         title=""; logo=""
         if [ -s "$LIVE/$prefix.title" ]; then title=$(cat "$LIVE/$prefix.title"); fi
         case "$prefix" in
-            u)  logo="$LOGO_U"; [ "$dir" = "u_450" ] && title="Ю" ;;
+            u)  logo="$LOGO_U" ;;
             s2) [ -z "$title" ] && title="Rutube 24/7 (Кино и сериалы)" ;;
             s3) [ -z "$title" ] && title="Rutube 24/7 (канал №3)" ;;
             *)  [ -z "$title" ] && title="$prefix" ;;
@@ -280,35 +270,15 @@ run_rutube_stream() { # $1="id1 id2 ..." $2=prefix $3=fallback_title $4=вари
     done
 }
 
-run_zabava() {
-    local die_count=0 start lived pause
-    while true; do
-        Z=$(fetch_zabava || true)
-        if [ -z "$Z" ]; then echo "[$(date -u +%T)] zabava: манифест недоступен, retry 15с"; sleep 15; continue; fi
-        mkdir -p "$LIVE/u_450"
-        start=$(date +%s)
-        ffmpeg -hide_banner -loglevel warning -nostdin -user_agent "$UA" \
-            -reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 10 \
-            -reconnect_on_http_error "404,410,429,500,502,503,504" -i "$Z" \
-            -map 0 -c copy $(hls_out u_450)
-        lived=$(( $(date +%s) - start ))
-        if [ "$lived" -gt 120 ]; then die_count=0; else die_count=$((die_count+1)); fi
-        if [ "$die_count" -ge 3 ]; then pause=60; else pause=5; fi
-        echo "[$(date -u +%T)] zabava: ffmpeg завершился (код $?, жил ${lived}с), retry ${pause}с"
-        sleep $pause
-    done
-}
-
 nginx   # daemon-режим, слушает 127.0.0.1:8080 (см. nginx.conf)
 
-# потоки: Ю (720=перекод fast, 360=copy), два rutube 24/7 (все copy), zabava
+# потоки: Ю (720-энкод + 360-энкод), два rutube 24/7 (1080/720/360 — энкоды одного входа)
 run_rutube_stream "5c9327074e25ca86f3111d4085cbbb65" "u"  "Ю"                          "720:enc720 360:enc360" &
 sleep 4
 run_rutube_stream "300560a65014ec501a25b1f79df9ad90" "s2" "Rutube 24/7 (Кино и сериалы)" "1080:enc1080 720:enc720s 360:enc360" &
 sleep 4
 run_rutube_stream "b3019a8983105f5e33f038246f860c32" "s3" "Rutube 24/7 (канал №3)"      "1080:enc1080 720:enc720s 360:enc360" &
 sleep 4
-run_zabava &
 
 ( while true; do regen_root_playlist; sleep 30; done ) &
 
