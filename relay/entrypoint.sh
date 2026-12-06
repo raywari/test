@@ -52,10 +52,11 @@ hls_out() { # $1=dir — окно 12x6с=72с, чтобы плеер переж�
 }
 
 # 720p канала Ю: перекод вниз (путь Азия<->Франкфурт проседает до 1.5 Мбит/с).
-# 1080p s2/s3: реэнкод до 2800k. Все энкодеры superfast — 5 энкодов на 4 ядрах.
-ENC720=(-c:v libx264 -preset superfast -b:v 1800k -maxrate 2000k -bufsize 3000k \
+# 1080p s2/s3: реэнкод до 2800k. Энкодеры с threads=2: 5 энкодов на 4 ядрах иначе
+# устраивают thread-шторм (load 9+) из-за авто-тредов x264.
+ENC720=(-c:v libx264 -preset superfast -threads 2 -b:v 1800k -maxrate 2000k -bufsize 3000k \
     -force_key_frames "expr:gte(t,n_forced*6)" -c:a copy)
-ENC1080=(-c:v libx264 -preset superfast -b:v 2800k -maxrate 3000k -bufsize 4500k \
+ENC1080=(-c:v libx264 -preset ultrafast -threads 2 -b:v 2800k -maxrate 3000k -bufsize 4500k \
     -force_key_frames "expr:gte(t,n_forced*6)" -c:a copy)
 
 regen_root_playlist() { # корневой playlist.m3u: только реально живущие выходы
