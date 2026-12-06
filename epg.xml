@@ -20,7 +20,6 @@
 <programme start="20261207024000 +0300" stop="20261207033500 +0300" channel="u"><title>Моя свекровь — монстр</title></programme>
 <programme start="20261207033500 +0300" stop="20261207043000 +0300" channel="u"><title>Моя свекровь — монстр</title></programme>
 <programme start="20261207043000 +0300" stop="20261207073000 +0300" channel="u"><title>Моя свекровь — монстр</title></programme>
-<programme start="20261206040638 +0300" stop="20261206044912 +0300" channel="s2"><title>Штамм (2014) — серия 3</title></programme>
 <programme start="20261206044912 +0300" stop="20261206053556 +0300" channel="s2"><title>День первый (2026) — серия 1</title></programme>
 <programme start="20261206053556 +0300" stop="20261206063647 +0300" channel="s2"><title>1923 (2022) — серия 1</title></programme>
 <programme start="20261206063647 +0300" stop="20261206072446 +0300" channel="s2"><title>1923 (2022) — серия 2</title></programme>
@@ -40,8 +39,8 @@
 <programme start="20261206161127 +0300" stop="20261206163440 +0300" channel="s2"><title>Навеки ваши (2026) — серия 1</title></programme>
 <programme start="20261206163440 +0300" stop="20261206180356 +0300" channel="s2"><title>Комиссар Рекс</title></programme>
 <programme start="20261206180356 +0300" stop="20261206190959 +0300" channel="s2"><title>Задание (2025) — серия 1</title></programme>
-<programme start="20261206190959 +0300" stop="20261206195640 +0300" channel="s2"><title>Земля греха (2026) — серия 1</title></programme>
-<programme start="20261206132441 +0300" stop="20261206134719 +0300" channel="s3"><title>Рубаки (1995) — серия 2</title></programme>
+<programme start="20261206190959 +0300" stop="20261206195704 +0300" channel="s2"><title>Земля греха (2026) — серия 1</title></programme>
+<programme start="20261206195704 +0300" stop="20261206204358 +0300" channel="s2"><title>Бэкстром (2015) — серия 1</title></programme>
 <programme start="20261206134719 +0300" stop="20261206140959 +0300" channel="s3"><title>Рубаки (1995) — серия 3</title></programme>
 <programme start="20261206140959 +0300" stop="20261206143420 +0300" channel="s3"><title>Плеяда семи звёзд (2018) — серия 1</title></programme>
 <programme start="20261206143420 +0300" stop="20261206145811 +0300" channel="s3"><title>Ханаори хочет драться даже после перерождения (2026) — серия 1</title></programme>
@@ -56,5 +55,6 @@
 <programme start="20261206181333 +0300" stop="20261206183807 +0300" channel="s3"><title>7 семян (2019) — серия 2</title></programme>
 <programme start="20261206183807 +0300" stop="20261206190149 +0300" channel="s3"><title>Актёры города Мекаку (2014) — серия 1</title></programme>
 <programme start="20261206190149 +0300" stop="20261206192512 +0300" channel="s3"><title>Тёмная луна: Кровавый алтарь (2026) — серия 1</title></programme>
-<programme start="20261206192512 +0300" stop="20261206194903 +0300" channel="s3"><title>Один танец (2025) — серия 1</title></programme>
+<programme start="20261206192512 +0300" stop="20261206194807 +0300" channel="s3"><title>Один танец (2025) — серия 1</title></programme>
+<programme start="20261206194807 +0300" stop="20261206201158 +0300" channel="s3"><title>Макросс (1982) — серия 1</title></programme>
 </tv>
