@@ -78,9 +78,12 @@ regen_root_playlist() { # корневой playlist.m3u: только реаль
         esac
         fbres=""
         [ -s "$LIVE/$prefix.map" ] && fbres=$(grep -m1 "^${dir}=" "$LIVE/$prefix.map" 2>/dev/null | cut -d= -f2)
-        out+=$'\n'"#EXTINF:-1 tvg-logo=\"$logo\",$title — ${res}p${fbres:+ → $fbres fallback} (relay)"$'\n'"live/$dir/index.m3u8"
+        nowtxt=""
+        [ -r "/mnt/now/$prefix.json" ] && nowtxt=$(sed -n 's/.*"now"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "/mnt/now/$prefix.json" 2>/dev/null | head -1)
+        out+=$'\n'"#EXTINF:-1 tvg-logo=\"$logo\",$title — ${res}p${fbres:+ → $fbres fallback}${nowtxt:+ · $nowtxt} (relay)"$'\n'"live/$dir/index.m3u8"
     done
     printf '%s\n' "$out" > "$ROOT/playlist.m3u"
+    [ -s /mnt/now/epg.xml ] && cp /mnt/now/epg.xml "$ROOT/epg.xml" 2>/dev/null || true
 }
 
 pick_slot() { # $1=слот (1080|720|360) $2=master_body -> "res url": лучший ≤ слота, иначе худший выше

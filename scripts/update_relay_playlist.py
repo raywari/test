@@ -17,15 +17,15 @@ LOGO_FILMACH = "https://pic.rtbcdn.ru/user/d0/24/d02422c0078c8517a1a4c2678a25529
 LOGO_ANIMACH = "https://pic.rtbcdn.ru/user/3c/0b/3c0babf7d93dab49051fd17c08b634b1.jpg"
 OUT = "relay-playlist.m3u"
 STREAMS = [
-    ("Ю 720p", "live/u_720/index.m3u8", LOGO_U),
-    ("Ю 360p", "live/u_360/index.m3u8", LOGO_U),
-    ("Ю 450p", "live/u_450/index.m3u8", LOGO_U),
-    ("Фильмач 1080p", "live/s2_1080/index.m3u8", LOGO_FILMACH),
-    ("Фильмач 720p", "live/s2_720/index.m3u8", LOGO_FILMACH),
-    ("Фильмач 360p", "live/s2_360/index.m3u8", LOGO_FILMACH),
-    ("Анимач 1080p", "live/s3_1080/index.m3u8", LOGO_ANIMACH),
-    ("Анимач 720p", "live/s3_720/index.m3u8", LOGO_ANIMACH),
-    ("Анимач 360p", "live/s3_360/index.m3u8", LOGO_ANIMACH),
+    ("Ю 720p", "live/u_720/index.m3u8", LOGO_U, "u"),
+    ("Ю 360p", "live/u_360/index.m3u8", LOGO_U, "u"),
+    ("Ю 450p", "live/u_450/index.m3u8", LOGO_U, "u"),
+    ("Фильмач 1080p", "live/s2_1080/index.m3u8", LOGO_FILMACH, "s2"),
+    ("Фильмач 720p", "live/s2_720/index.m3u8", LOGO_FILMACH, "s2"),
+    ("Фильмач 360p", "live/s2_360/index.m3u8", LOGO_FILMACH, "s2"),
+    ("Анимач 1080p", "live/s3_1080/index.m3u8", LOGO_ANIMACH, "s3"),
+    ("Анимач 720p", "live/s3_720/index.m3u8", LOGO_ANIMACH, "s3"),
+    ("Анимач 360p", "live/s3_360/index.m3u8", LOGO_ANIMACH, "s3"),
 ]
 
 
@@ -36,9 +36,9 @@ def main() -> int:
         return 1
 
     # Записываем всегда; публикация решает по git diff, пушить или нет.
-    lines = ['#EXTM3U url-tvg="http://www.teleguide.info/download/new3/xmltv.xml.gz"']
-    for label, path, logo in STREAMS:
-        entry = f'#EXTINF:-1 tvg-id="u" tvg-name="{label.split()[0]}" tvg-logo="{logo}" group-title="Развлекательные"'
+    lines = ['#EXTM3U url-tvg="https://raw.githubusercontent.com/raywari/test/main/epg.xml"']
+    for label, path, logo, tvg_id in STREAMS:
+        entry = f'#EXTINF:-1 tvg-id="{tvg_id}" tvg-name="{label.split()[0]}" tvg-logo="{logo}" group-title="Развлекательные"'
         lines.append(f"{entry},{label}")
         lines.append(f"{url}/{path}")
     with open(OUT, "w", encoding="utf-8") as f:
