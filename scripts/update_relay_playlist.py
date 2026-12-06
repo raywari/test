@@ -30,7 +30,9 @@ def main() -> int:
         return 1
 
     # Записываем всегда; публикация решает по git diff, пушить или нет.
-    lines = ['#EXTM3U url-tvg="https://raw.githubusercontent.com/raywari/test/main/epg.xml"']
+    # x-tvg-url — дубль url-tvg: старые плееры ищут только его.
+    lines = ['#EXTM3U url-tvg="https://raw.githubusercontent.com/raywari/test/main/epg.xml" '
+             'x-tvg-url="https://raw.githubusercontent.com/raywari/test/main/epg.xml"']
     for label, path, logo, tvg_id in STREAMS:
         entry = f'#EXTINF:-1 tvg-id="{tvg_id}" tvg-name="{label.split()[0]}" tvg-logo="{logo}" group-title="Развлекательные"'
         lines.append(f"{entry},{label}")
