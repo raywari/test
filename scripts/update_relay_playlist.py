@@ -12,18 +12,20 @@ import os
 import re
 import sys
 
-LOGO = "https://pic.rtbcdn.ru/user/aa/d1/aad18574ca01169022fd46514b0c69ed.jpg"
+LOGO_U = "https://pic.rtbcdn.ru/user/aa/d1/aad18574ca01169022fd46514b0c69ed.jpg"
+LOGO_FILMACH = "https://pic.rtbcdn.ru/user/d0/24/d02422c0078c8517a1a4c2678a25529b.jpg"
+LOGO_ANIMACH = "https://pic.rtbcdn.ru/user/3c/0b/3c0babf7d93dab49051fd17c08b634b1.jpg"
 OUT = "relay-playlist.m3u"
 STREAMS = [
-    ("Ю — 720p (relay, перекод ~1.8М)", "live/u_720/index.m3u8"),
-    ("Ю — 360p (relay)", "live/u_360/index.m3u8"),
-    ("Ю — 450p (relay, zabava)", "live/u_450/index.m3u8"),
-    ("Кино и сериалы без перерывов — 1080p (relay)", "live/s2_1080/index.m3u8"),
-    ("Кино и сериалы без перерывов — 720p (relay)", "live/s2_720/index.m3u8"),
-    ("Кино и сериалы без перерывов — 360p (relay)", "live/s2_360/index.m3u8"),
-    ("Аниме без перерыва — 1080p (relay)", "live/s3_1080/index.m3u8"),
-    ("Аниме без перерыва — 720p (relay)", "live/s3_720/index.m3u8"),
-    ("Аниме без перерыва — 360p (relay)", "live/s3_360/index.m3u8"),
+    ("Ю 720p", "live/u_720/index.m3u8", LOGO_U),
+    ("Ю 360p", "live/u_360/index.m3u8", LOGO_U),
+    ("Ю 450p", "live/u_450/index.m3u8", LOGO_U),
+    ("Фильмач 1080p", "live/s2_1080/index.m3u8", LOGO_FILMACH),
+    ("Фильмач 720p", "live/s2_720/index.m3u8", LOGO_FILMACH),
+    ("Фильмач 360p", "live/s2_360/index.m3u8", LOGO_FILMACH),
+    ("Анимач 1080p", "live/s3_1080/index.m3u8", LOGO_ANIMACH),
+    ("Анимач 720p", "live/s3_720/index.m3u8", LOGO_ANIMACH),
+    ("Анимач 360p", "live/s3_360/index.m3u8", LOGO_ANIMACH),
 ]
 
 
@@ -34,10 +36,10 @@ def main() -> int:
         return 1
 
     # Записываем всегда; публикация решает по git diff, пушить или нет.
-    base = f'#EXTINF:-1 tvg-id="u" tvg-name="Ю" tvg-logo="{LOGO}" group-title="Развлекательные"'
     lines = ['#EXTM3U url-tvg="http://www.teleguide.info/download/new3/xmltv.xml.gz"']
-    for label, path in STREAMS:
-        lines.append(f"{base},{label}")
+    for label, path, logo in STREAMS:
+        entry = f'#EXTINF:-1 tvg-id="u" tvg-name="{label.split()[0]}" tvg-logo="{logo}" group-title="Развлекательные"'
+        lines.append(f"{entry},{label}")
         lines.append(f"{url}/{path}")
     with open(OUT, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
