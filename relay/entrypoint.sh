@@ -144,11 +144,11 @@ run_rutube_stream() { # $1="id1 id2 ..." $2=prefix $3=fallback_title $4=вари
     local ids=$1 prefix=$2 fb=$3 variants=$4
     local want wsum v res mode id api master body title
     local ins outs idx best_have best_id best_api best_body fpid cand have api2 master2 body2
-    local sres surl mlines score
+    local sres surl mlines score used_cache=0 plan_start=0
     want=$(echo $variants | wc -w)
     wsum=0; for v in $variants; do wsum=$((wsum+${v%%:*})); done
     while true; do
-        best_have=-1; best_id=""; best_api=""; best_body=""
+        best_have=-1; best_id=""; best_api=""; best_body=""; used_cache=0
         for id in $ids; do
             api=$(fetch_api "$id" || true)
             [ "${#api}" -lt 100 ] && { sleep 3; continue; }
@@ -165,7 +165,7 @@ run_rutube_stream() { # $1="id1 id2 ..." $2=prefix $3=fallback_title $4=вари
             if [ -s "$STATE/$prefix.cache" ]; then
                 age=$(( $(date +%s) - $(cat "$STATE/$prefix.cache.ts" 2>/dev/null || echo 0) ))
                 if [ "$age" -lt 21600 ]; then
-                    best_body=$(cat "$STATE/$prefix.cache"); best_id="cache"
+                    best_body=$(cat "$STATE/$prefix.cache"); best_id="cache"; used_cache=1
                     best_have=$(plan_score "$best_body" "$variants")
                     echo "[$(date -u +%T)] $prefix: API пусто, играю по кэшу мастера (возраст ${age}с, score=$best_have)"
                 fi
@@ -207,6 +207,7 @@ run_rutube_stream() { # $1="id1 id2 ..." $2=prefix $3=fallback_title $4=вари
         done
         printf '%s' "$mlines" > "$LIVE/$prefix.map"
         echo "[$(date -u +%T)] $prefix ($title): ffmpeg, слотов $idx (score=$score/$wsum, id=${best_id:0:8})"
+        plan_start=$(date +%s)
         ffmpeg -hide_banner -loglevel warning -nostdin "${ins[@]}" "${outs[@]}" &
         fpid=$!
         # Гистерезис: перезапуск на улучшение только если оно подтверждено 2 замерами подряд,
@@ -244,6 +245,13 @@ run_rutube_stream() { # $1="id1 id2 ..." $2=prefix $3=fallback_title $4=вари
             fi
         done
         wait "$fpid" 2>/dev/null
+        # Спокойный фоллбэк: если играли по кэшу и ffmpeg умер быстро (<120с),
+        # кэш содержит мёртвые URL — инвалидируем, следующий цикл возьмёт свежий API
+        # (реальный деградировавший набор, напр. 360p -> ремукс) без крашлупа.
+        if [ "$used_cache" = "1" ] && [ $(( $(date +%s) - plan_start )) -lt 120 ]; then
+            rm -f "$STATE/$prefix.cache"
+            echo "[$(date -u +%T)] $prefix: кэш-план умер за <120с — кэш инвалидирован, цикл берёт свежий API"
+        fi
         echo "[$(date -u +%T)] $prefix: ffmpeg завершился (код $?), retry 5с"
         sleep 5
     done
