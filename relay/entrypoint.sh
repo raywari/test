@@ -16,6 +16,9 @@ LOGO_U="https://pic.rtbcdn.ru/user/aa/d1/aad18574ca01169022fd46514b0c69ed.jpg"
 ROOT=/usr/share/nginx/html
 LIVE="$ROOT/live"
 mkdir -p "$LIVE"
+# Персистентное состояние (кэш мастеров, lastre): переживает пересоздание контейнера,
+# если каталог смонтирован volume'ом; иначе живёт внутри контейнера.
+STATE="/mnt/state"; [ -d "$STATE" ] || STATE="$LIVE"
 
 fetch_api() { # $1=video_id -> тело API (в нём и title, и ссылка на мастер)
     curl -s -m 30 -x "$PROXY" -A "$UA" -H "Referer: https://rutube.ru/" \
@@ -128,10 +131,10 @@ run_rutube_stream() { # $1="id1 id2 ..." $2=prefix $3=fallback_title $4=вари
         done
         # Флап-защита: свежий источник пуст -> играем последний рабочий мастер (URL живут часами)
         if [ -z "$best_id" ] || [ "$best_have" -le 0 ]; then
-            if [ -s "$LIVE/$prefix.cache" ]; then
-                age=$(( $(date +%s) - $(cat "$LIVE/$prefix.cache.ts" 2>/dev/null || echo 0) ))
+            if [ -s "$STATE/$prefix.cache" ]; then
+                age=$(( $(date +%s) - $(cat "$STATE/$prefix.cache.ts" 2>/dev/null || echo 0) ))
                 if [ "$age" -lt 21600 ]; then
-                    best_body=$(cat "$LIVE/$prefix.cache"); best_id="cache"
+                    best_body=$(cat "$STATE/$prefix.cache"); best_id="cache"
                     best_have=$(plan_score "$best_body" "$variants")
                     echo "[$(date -u +%T)] $prefix: API пусто, играю по кэшу мастера (возраст ${age}с, score=$best_have)"
                 fi
@@ -141,8 +144,8 @@ run_rutube_stream() { # $1="id1 id2 ..." $2=prefix $3=fallback_title $4=вари
             echo "[$(date -u +%T)] $prefix: ни один id не дал вариантов, retry 15с"; sleep 15; continue
         fi
         if [ "$best_id" != "cache" ]; then
-            printf '%s' "$best_body" > "$LIVE/$prefix.cache"
-            date +%s > "$LIVE/$prefix.cache.ts"
+            printf '%s' "$best_body" > "$STATE/$prefix.cache"
+            date +%s > "$STATE/$prefix.cache.ts"
         fi
         title=$(api_title "$best_api"); [ -z "$title" ] && title="$fb"
         printf '%s' "$title" > "$LIVE/$prefix.title"
@@ -176,7 +179,7 @@ run_rutube_stream() { # $1="id1 id2 ..." $2=prefix $3=fallback_title $4=вари
         # Гистерезис: перезапуск на улучшение только если оно подтверждено 2 замерами подряд,
         # даёт >=720 (целую ступень качества) и прошло >=900с с прошлого перезапуска.
         imp=0; last_re=0
-        [ -s "$LIVE/$prefix.lastre" ] && last_re=$(cat "$LIVE/$prefix.lastre")
+        [ -s "$STATE/$prefix.lastre" ] && last_re=$(cat "$STATE/$prefix.lastre")
         while kill -0 $fpid 2>/dev/null; do
             if [ "$score" -lt "$wsum" ]; then
                 sleep 90
@@ -196,7 +199,7 @@ run_rutube_stream() { # $1="id1 id2 ..." $2=prefix $3=fallback_title $4=вари
                     imp=$((imp+1))
                     if [ "$imp" -ge 2 ] && [ $((cand-score)) -ge 720 ] && [ $((now-last_re)) -ge 900 ]; then
                         echo "[$(date -u +%T)] $prefix: улучшение стабильно (score $score->$cand) — перезапуск ffmpeg"
-                        echo $now > "$LIVE/$prefix.lastre"
+                        echo $now > "$STATE/$prefix.lastre"
                         kill "$fpid" 2>/dev/null
                         break
                     fi
