@@ -13,3 +13,9 @@ https://family-wav-too-hose.trycloudflare.com/live/s2_360/index.m3u8
 https://family-wav-too-hose.trycloudflare.com/live/s3_1080/index.m3u8
 #EXTINF:-1 tvg-id="s3" tvg-name="Анимач" tvg-logo="https://pic.rtbcdn.ru/user/3c/0b/3c0babf7d93dab49051fd17c08b634b1.jpg" group-title="Развлекательные",Анимач 360p
 https://family-wav-too-hose.trycloudflare.com/live/s3_360/index.m3u8
+#EXTINF:-1 tvg-id="u" tvg-name="Ю" tvg-logo="https://pic.rtbcdn.ru/user/aa/d1/aad18574ca01169022fd46514b0c69ed.jpg" group-title="Развлекательные",Ю ABR
+https://family-wav-too-hose.trycloudflare.com/live/u_master.m3u8
+#EXTINF:-1 tvg-id="s2" tvg-name="Фильмач" tvg-logo="https://pic.rtbcdn.ru/user/d0/24/d02422c0078c8517a1a4c2678a25529b.jpg" group-title="Развлекательные",Фильмач ABR
+https://family-wav-too-hose.trycloudflare.com/live/s2_master.m3u8
+#EXTINF:-1 tvg-id="s3" tvg-name="Анимач" tvg-logo="https://pic.rtbcdn.ru/user/3c/0b/3c0babf7d93dab49051fd17c08b634b1.jpg" group-title="Развлекательные",Анимач ABR
+https://family-wav-too-hose.trycloudflare.com/live/s3_master.m3u8
