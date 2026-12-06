@@ -96,6 +96,7 @@ run_rutube_stream() { # $1=video_id $2=prefix $3=fallback_title $4=вариан�
             res=${v%%:*}; mode=${v##*:}
             url=$(pick_variant "$body" "$res" || true)
             [ -z "$url" ] && continue
+            mkdir -p "$LIVE/${prefix}${res}"
             ins+=(-user_agent "$UA" -reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5 -i "$url")
             if [ "$mode" = "enc" ]; then
                 outs+=(-map "$idx" "${ENC720[@]}" $(hls_out "${prefix}${res}"))
@@ -118,6 +119,7 @@ run_zabava() {
     while true; do
         Z=$(fetch_zabava || true)
         if [ -z "$Z" ]; then echo "[$(date -u +%T)] zabava: манифест недоступен, retry 15с"; sleep 15; continue; fi
+        mkdir -p "$LIVE/u450"
         ffmpeg -hide_banner -loglevel warning -nostdin -user_agent "$UA" \
             -reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5 -i "$Z" \
             -map 0 -c copy $(hls_out u450)
