@@ -1,4 +1,4 @@
-#EXTM3U url-tvg="https://raw.githubusercontent.com/raywari/test/main/epg.xml" x-tvg-url="https://raw.githubusercontent.com/raywari/test/main/epg.xml"
+#EXTM3U url-tvg="https://family-wav-too-hose.trycloudflare.com/epg.xml" x-tvg-url="https://family-wav-too-hose.trycloudflare.com/epg.xml"
 #EXTINF:-1 tvg-id="u" tvg-name="Ю" tvg-logo="https://pic.rtbcdn.ru/user/aa/d1/aad18574ca01169022fd46514b0c69ed.jpg" group-title="Развлекательные",Ю ABR
 https://family-wav-too-hose.trycloudflare.com/live/u_master.m3u8
 #EXTINF:-1 tvg-id="s2" tvg-name="Фильмач" tvg-logo="https://pic.rtbcdn.ru/user/d0/24/d02422c0078c8517a1a4c2678a25529b.jpg" group-title="Развлекательные",Фильмач ABR
