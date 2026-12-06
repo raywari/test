@@ -62,11 +62,11 @@ regen_root_playlist() { # корневой playlist.m3u: только реаль
     for f in "$LIVE"/*/index.m3u8; do
         [ -f "$f" ] || continue
         dir=$(basename "$(dirname "$f")")
-        prefix="${dir%%[0-9]*}"; res="${dir#"$prefix"}"
+        prefix="${dir%_*}"; res="${dir##*_}"
         title=""; logo=""
         if [ -s "$LIVE/$prefix.title" ]; then title=$(cat "$LIVE/$prefix.title"); fi
         case "$prefix" in
-            u)  logo="$LOGO_U"; [ "$dir" = "u450" ] && title="Ю" ;;
+            u)  logo="$LOGO_U"; [ "$dir" = "u_450" ] && title="Ю" ;;
             s2) [ -z "$title" ] && title="Rutube 24/7 (Кино и сериалы)" ;;
             s3) [ -z "$title" ] && title="Rutube 24/7 (канал №3)" ;;
             *)  [ -z "$title" ] && title="$prefix" ;;
@@ -96,12 +96,12 @@ run_rutube_stream() { # $1=video_id $2=prefix $3=fallback_title $4=вариан�
             res=${v%%:*}; mode=${v##*:}
             url=$(pick_variant "$body" "$res" || true)
             [ -z "$url" ] && continue
-            mkdir -p "$LIVE/${prefix}${res}"
+            mkdir -p "$LIVE/${prefix}_${res}"
             ins+=(-user_agent "$UA" -reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5 -i "$url")
             if [ "$mode" = "enc" ]; then
-                outs+=(-map "$idx" "${ENC720[@]}" $(hls_out "${prefix}${res}"))
+                outs+=(-map "$idx" "${ENC720[@]}" $(hls_out "${prefix}_${res}"))
             else
-                outs+=(-map "$idx" -c copy $(hls_out "${prefix}${res}"))
+                outs+=(-map "$idx" -c copy $(hls_out "${prefix}_${res}"))
             fi
             idx=$((idx+1)); got=1
         done
@@ -119,10 +119,10 @@ run_zabava() {
     while true; do
         Z=$(fetch_zabava || true)
         if [ -z "$Z" ]; then echo "[$(date -u +%T)] zabava: манифест недоступен, retry 15с"; sleep 15; continue; fi
-        mkdir -p "$LIVE/u450"
+        mkdir -p "$LIVE/u_450"
         ffmpeg -hide_banner -loglevel warning -nostdin -user_agent "$UA" \
             -reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5 -i "$Z" \
-            -map 0 -c copy $(hls_out u450)
+            -map 0 -c copy $(hls_out u_450)
         echo "[$(date -u +%T)] zabava: ffmpeg завершился (код $?), retry 5с"
         sleep 5
     done

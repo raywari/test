@@ -15,9 +15,15 @@ import sys
 LOGO = "https://pic.rtbcdn.ru/user/aa/d1/aad18574ca01169022fd46514b0c69ed.jpg"
 OUT = "relay-playlist.m3u"
 STREAMS = [
-    ("720p", "relay Oracle+VLESS", "live/u720/index.m3u8"),
-    ("360p", "relay Oracle+VLESS", "live/u360/index.m3u8"),
-    ("450p", "relay Oracle (zabava)", "live/u450/index.m3u8"),
+    ("Ю — 720p (relay, перекод ~1.8М)", "live/u_720/index.m3u8"),
+    ("Ю — 360p (relay)", "live/u_360/index.m3u8"),
+    ("Ю — 450p (relay, zabava)", "live/u_450/index.m3u8"),
+    ("Кино и сериалы без перерывов — 1080p (relay)", "live/s2_1080/index.m3u8"),
+    ("Кино и сериалы без перерывов — 720p (relay)", "live/s2_720/index.m3u8"),
+    ("Кино и сериалы без перерывов — 360p (relay)", "live/s2_360/index.m3u8"),
+    ("Аниме без перерыва — 1080p (relay)", "live/s3_1080/index.m3u8"),
+    ("Аниме без перерыва — 720p (relay)", "live/s3_720/index.m3u8"),
+    ("Аниме без перерыва — 360p (relay)", "live/s3_360/index.m3u8"),
 ]
 
 
