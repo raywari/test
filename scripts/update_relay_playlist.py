@@ -21,10 +21,8 @@ STREAMS = [
     ("Ю 360p", "live/u_360/index.m3u8", LOGO_U, "u"),
     ("Ю 450p", "live/u_450/index.m3u8", LOGO_U, "u"),
     ("Фильмач 1080p", "live/s2_1080/index.m3u8", LOGO_FILMACH, "s2"),
-    ("Фильмач 720p", "live/s2_720/index.m3u8", LOGO_FILMACH, "s2"),
     ("Фильмач 360p", "live/s2_360/index.m3u8", LOGO_FILMACH, "s2"),
     ("Анимач 1080p", "live/s3_1080/index.m3u8", LOGO_ANIMACH, "s3"),
-    ("Анимач 720p", "live/s3_720/index.m3u8", LOGO_ANIMACH, "s3"),
     ("Анимач 360p", "live/s3_360/index.m3u8", LOGO_ANIMACH, "s3"),
 ]
 
