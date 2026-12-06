@@ -50,9 +50,9 @@ hls_out() { # $1=dir — окно 12x6с=72с, чтобы плеер переж�
 }
 
 # 720p канала Ю: перекод вниз (путь Азия<->Франкфурт проседает до 1.5 Мбит/с).
-# Пресет veryfast (mbtree) + жёсткий CBR (nal-hrd=cbr): битрейт константный,
-# пиков нет -> телевизору нечему буферизоваться при резкой смене кадров.
-ENC720=(-c:v libx264 -preset veryfast -threads 2 -b:v 1800k -maxrate 1800k -bufsize 3600k \
+# Пресет superfast (на 2-OCPU инстансе veryfast не влезает — 7 энкодеров давили load=8).
+# Жёсткий CBR (nal-hrd=cbr): битрейт константный, пиков нет.
+ENC720=(-c:v libx264 -preset superfast -threads 2 -b:v 1800k -maxrate 1800k -bufsize 3600k \
     -x264-params "nal-hrd=cbr:force-cfr=1" \
     -force_key_frames "expr:gte(t,n_forced*6)" -c:a copy)
 # 1080p s2/s3: superfast 2800k CBR (запас CPU).
@@ -275,9 +275,10 @@ nginx   # daemon-режим, слушает 127.0.0.1:8080 (см. nginx.conf)
 # потоки: Ю (720-энкод + 360-энкод), два rutube 24/7 (1080/720/360 — энкоды одного входа)
 run_rutube_stream "5c9327074e25ca86f3111d4085cbbb65" "u"  "Ю"                          "720:enc720 360:enc360" &
 sleep 4
-run_rutube_stream "300560a65014ec501a25b1f79df9ad90" "s2" "Rutube 24/7 (Кино и сериалы)" "1080:enc1080 720:enc720s 360:enc360" &
+# Лестница 1080->360 (720-ступень снята: на 2 OCPU семь энкодеров давили load=8).
+run_rutube_stream "300560a65014ec501a25b1f79df9ad90" "s2" "Rutube 24/7 (Кино и сериалы)" "1080:enc1080 360:enc360" &
 sleep 4
-run_rutube_stream "b3019a8983105f5e33f038246f860c32" "s3" "Rutube 24/7 (канал №3)"      "1080:enc1080 720:enc720s 360:enc360" &
+run_rutube_stream "b3019a8983105f5e33f038246f860c32" "s3" "Rutube 24/7 (канал №3)"      "1080:enc1080 360:enc360" &
 sleep 4
 
 ( while true; do regen_root_playlist; sleep 30; done ) &
