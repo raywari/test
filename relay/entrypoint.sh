@@ -197,7 +197,7 @@ run_rutube_stream() { # $1="id1 id2 ..." $2=prefix $3=fallback_title $4=вари
                 now=$(date +%s)
                 if [ "$cand" -gt "$score" ]; then
                     imp=$((imp+1))
-                    if [ "$imp" -ge 2 ] && [ $((cand-score)) -ge 720 ] && [ $((now-last_re)) -ge 900 ]; then
+                    if [ "$imp" -ge 2 ] && [ $((cand-score)) -ge 360 ] && [ $((now-last_re)) -ge 900 ]; then
                         echo "[$(date -u +%T)] $prefix: улучшение стабильно (score $score->$cand) — перезапуск ffmpeg"
                         echo $now > "$STATE/$prefix.lastre"
                         kill "$fpid" 2>/dev/null
