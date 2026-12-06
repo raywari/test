@@ -1,7 +1,19 @@
 #EXTM3U url-tvg="http://www.teleguide.info/download/new3/xmltv.xml.gz"
-#EXTINF:-1 tvg-id="u" tvg-name="Ю" tvg-logo="https://pic.rtbcdn.ru/user/aa/d1/aad18574ca01169022fd46514b0c69ed.jpg" group-title="Развлекательные",Ю — 720p (relay Oracle+VLESS)
-https://family-wav-too-hose.trycloudflare.com/live/u720/index.m3u8
-#EXTINF:-1 tvg-id="u" tvg-name="Ю" tvg-logo="https://pic.rtbcdn.ru/user/aa/d1/aad18574ca01169022fd46514b0c69ed.jpg" group-title="Развлекательные",Ю — 360p (relay Oracle+VLESS)
-https://family-wav-too-hose.trycloudflare.com/live/u360/index.m3u8
-#EXTINF:-1 tvg-id="u" tvg-name="Ю" tvg-logo="https://pic.rtbcdn.ru/user/aa/d1/aad18574ca01169022fd46514b0c69ed.jpg" group-title="Развлекательные",Ю — 450p (relay Oracle (zabava))
-https://family-wav-too-hose.trycloudflare.com/live/u450/index.m3u8
+#EXTINF:-1 tvg-id="u" tvg-name="Ю" tvg-logo="https://pic.rtbcdn.ru/user/aa/d1/aad18574ca01169022fd46514b0c69ed.jpg" group-title="Развлекательные",Ю — 720p (relay, перекод ~1.8М)
+https://family-wav-too-hose.trycloudflare.com/live/u_720/index.m3u8
+#EXTINF:-1 tvg-id="u" tvg-name="Ю" tvg-logo="https://pic.rtbcdn.ru/user/aa/d1/aad18574ca01169022fd46514b0c69ed.jpg" group-title="Развлекательные",Ю — 360p (relay)
+https://family-wav-too-hose.trycloudflare.com/live/u_360/index.m3u8
+#EXTINF:-1 tvg-id="u" tvg-name="Ю" tvg-logo="https://pic.rtbcdn.ru/user/aa/d1/aad18574ca01169022fd46514b0c69ed.jpg" group-title="Развлекательные",Ю — 450p (relay, zabava)
+https://family-wav-too-hose.trycloudflare.com/live/u_450/index.m3u8
+#EXTINF:-1 tvg-id="u" tvg-name="Ю" tvg-logo="https://pic.rtbcdn.ru/user/aa/d1/aad18574ca01169022fd46514b0c69ed.jpg" group-title="Развлекательные",Кино и сериалы без перерывов — 1080p (relay)
+https://family-wav-too-hose.trycloudflare.com/live/s2_1080/index.m3u8
+#EXTINF:-1 tvg-id="u" tvg-name="Ю" tvg-logo="https://pic.rtbcdn.ru/user/aa/d1/aad18574ca01169022fd46514b0c69ed.jpg" group-title="Развлекательные",Кино и сериалы без перерывов — 720p (relay)
+https://family-wav-too-hose.trycloudflare.com/live/s2_720/index.m3u8
+#EXTINF:-1 tvg-id="u" tvg-name="Ю" tvg-logo="https://pic.rtbcdn.ru/user/aa/d1/aad18574ca01169022fd46514b0c69ed.jpg" group-title="Развлекательные",Кино и сериалы без перерывов — 360p (relay)
+https://family-wav-too-hose.trycloudflare.com/live/s2_360/index.m3u8
+#EXTINF:-1 tvg-id="u" tvg-name="Ю" tvg-logo="https://pic.rtbcdn.ru/user/aa/d1/aad18574ca01169022fd46514b0c69ed.jpg" group-title="Развлекательные",Аниме без перерыва — 1080p (relay)
+https://family-wav-too-hose.trycloudflare.com/live/s3_1080/index.m3u8
+#EXTINF:-1 tvg-id="u" tvg-name="Ю" tvg-logo="https://pic.rtbcdn.ru/user/aa/d1/aad18574ca01169022fd46514b0c69ed.jpg" group-title="Развлекательные",Аниме без перерыва — 720p (relay)
+https://family-wav-too-hose.trycloudflare.com/live/s3_720/index.m3u8
+#EXTINF:-1 tvg-id="u" tvg-name="Ю" tvg-logo="https://pic.rtbcdn.ru/user/aa/d1/aad18574ca01169022fd46514b0c69ed.jpg" group-title="Развлекательные",Аниме без перерыва — 360p (relay)
+https://family-wav-too-hose.trycloudflare.com/live/s3_360/index.m3u8
