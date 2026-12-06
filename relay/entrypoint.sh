@@ -58,7 +58,7 @@ hls_out() { # $1=dir — окно 12x6с=72с, чтобы плеер переж�
 # Пресет veryfast — на ступень лучше 1080-энкодов (720p дешевле в CPU, запас позволяет).
 ENC720=(-c:v libx264 -preset veryfast -threads 2 -b:v 1800k -maxrate 2000k -bufsize 3000k \
     -force_key_frames "expr:gte(t,n_forced*6)" -c:a copy)
-ENC1080=(-c:v libx264 -preset superfast -threads 2 -b:v 2800k -maxrate 3000k -bufsize 4500k \
+ENC1080=(-c:v libx264 -preset veryfast -threads 2 -b:v 2800k -maxrate 3000k -bufsize 4500k \
     -force_key_frames "expr:gte(t,n_forced*6)" -c:a copy)
 
 regen_root_playlist() { # корневой playlist.m3u: только реально живущие выходы
