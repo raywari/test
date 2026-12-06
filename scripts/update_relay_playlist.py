@@ -24,6 +24,9 @@ STREAMS = [
     ("Фильмач 360p", "live/s2_360/index.m3u8", LOGO_FILMACH, "s2"),
     ("Анимач 1080p", "live/s3_1080/index.m3u8", LOGO_ANIMACH, "s3"),
     ("Анимач 360p", "live/s3_360/index.m3u8", LOGO_ANIMACH, "s3"),
+    ("Ю ABR", "live/u_master.m3u8", LOGO_U, "u"),
+    ("Фильмач ABR", "live/s2_master.m3u8", LOGO_FILMACH, "s2"),
+    ("Анимач ABR", "live/s3_master.m3u8", LOGO_ANIMACH, "s3"),
 ]
 
 

@@ -60,8 +60,17 @@ hls_out() { # $1=dir — окно 12x6с=72с, чтобы плеер переж�
 ENC720=(-c:v libx264 -preset veryfast -threads 2 -b:v 1800k -maxrate 1800k -bufsize 3600k \
     -x264-params "nal-hrd=cbr:force-cfr=1" \
     -force_key_frames "expr:gte(t,n_forced*6)" -c:a copy)
-ENC1080=(-c:v libx264 -preset veryfast -threads 2 -b:v 2800k -maxrate 2800k -bufsize 5600k \
+# 1080p s2/s3: superfast 2800k CBR (запас CPU).
+ENC1080=(-c:v libx264 -preset superfast -threads 2 -b:v 2800k -maxrate 2800k -bufsize 5600k \
     -x264-params "nal-hrd=cbr:force-cfr=1" \
+    -force_key_frames "expr:gte(t,n_forced*6)" -c:a copy)
+# 360p: энкод из того же входа, что и топ-слот — единый таймлайн, ABR-переключение без микрофризов.
+ENC360=(-c:v libx264 -preset superfast -threads 1 -b:v 900k -maxrate 900k -bufsize 1800k \
+    -x264-params "nal-hrd=cbr:force-cfr=1" -vf "scale=-2:360" \
+    -force_key_frames "expr:gte(t,n_forced*6)" -c:a copy)
+# 720p: средняя ступень лестницы s2/s3 (энкод из топ-входа со скейлом вниз).
+ENC720S=(-c:v libx264 -preset superfast -threads 1 -b:v 1800k -maxrate 1800k -bufsize 3600k \
+    -x264-params "nal-hrd=cbr:force-cfr=1" -vf "scale=-2:720" \
     -force_key_frames "expr:gte(t,n_forced*6)" -c:a copy)
 
 regen_root_playlist() { # корневой playlist.m3u: только реально живущие выходы
@@ -85,6 +94,28 @@ regen_root_playlist() { # корневой playlist.m3u: только реаль
         [ -r "/mnt/now/$prefix.json" ] && nowtxt=$(sed -n 's/.*"now"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "/mnt/now/$prefix.json" 2>/dev/null | head -1)
         out+=$'\n'"#EXTINF:-1 tvg-logo=\"$logo\",$title — ${res}p${fbres:+ → $fbres fallback}${nowtxt:+ · $nowtxt} (relay)"$'\n'"live/$dir/index.m3u8"
     done
+    # master-плейлисты ABR: один URL на канал, плеер сам переключает качество.
+    # Лестница: 1080 -> 720 -> 360 (при провале скорости), средняя ступень = 720-энкод.
+    for m in u s2 s3; do
+        top=$([ "$m" = u ] && echo 720 || echo 1080)
+        { echo "#EXTM3U"; echo "#EXT-X-VERSION:3"
+          if [ "$m" = u ]; then
+              echo '#EXT-X-STREAM-INF:BANDWIDTH=2100000,RESOLUTION=1280x720'
+              echo "u_720/index.m3u8"
+          else
+              echo '#EXT-X-STREAM-INF:BANDWIDTH=3200000,RESOLUTION=1920x1080'
+              echo "${m}_1080/index.m3u8"
+              echo '#EXT-X-STREAM-INF:BANDWIDTH=2100000,RESOLUTION=1280x720'
+              echo "${m}_720/index.m3u8"
+          fi
+          echo '#EXT-X-STREAM-INF:BANDWIDTH=1100000,RESOLUTION=640x360'
+          echo "${m}_360/index.m3u8"; } > "$LIVE/${m}_master.m3u8"
+        title=""; [ -s "$LIVE/$m.title" ] && title=$(cat "$LIVE/$m.title")
+        case "$m" in u) title="Ю";; s2) [ -z "$title" ] && title="Rutube 24/7 (Кино и сериалы)";; s3) [ -z "$title" ] && title="Rutube 24/7 (канал №3)";; esac
+        nowtxt=""
+        [ -r "/mnt/now/$m.json" ] && nowtxt=$(sed -n 's/.*"now"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "/mnt/now/$m.json" 2>/dev/null | head -1)
+        out+=$'\n'"#EXTINF:-1 tvg-logo=\"$LOGO_U\",$title — ABR авто-качество${nowtxt:+ · $nowtxt} (relay)"$'\n'"live/${m}_master.m3u8"
+    done
     printf '%s\n' "$out" > "$ROOT/playlist.m3u"
     [ -s /mnt/now/epg.xml ] && cp /mnt/now/epg.xml "$ROOT/epg.xml" 2>/dev/null || true
 }
@@ -104,9 +135,14 @@ pick_slot() { # $1=слот (1080|720|360) $2=master_body -> "res url": лучш
 }
 
 plan_score() { # $1=master_body $2=variants -> сумма выбранных под слоты разрешений (качество плана)
-    local body=$1 v res sum=0
+    local body=$1 v res mode sum=0
     for v in $2; do
-        read -r res _ <<< "$(pick_slot "${v%%:*}" "$body")"
+        res=${v%%:*}; mode=${v##*:}
+        case "$mode" in
+            enc360)  sum=$((sum+360));  continue ;;
+            enc720s) sum=$((sum+720));  continue ;;
+        esac
+        read -r res _ <<< "$(pick_slot "$res" "$body")"
         [ -n "$res" ] && sum=$((sum+res))
     done
     echo $sum
@@ -158,14 +194,31 @@ run_rutube_stream() { # $1="id1 id2 ..." $2=prefix $3=fallback_title $4=вари
         ins=(); outs=(); idx=0; score=0; mlines=""
         : > "$LIVE/$prefix.map"
         local -A in_idx=()
+        local top_idx=""
         for v in $variants; do
             res=${v%%:*}; mode=${v##*:}
+            if [ "$mode" = "enc360" ]; then
+                # 360p всегда энкодится из лучшего (первого) входа — единый таймлайн для ABR
+                if [ -z "$top_idx" ]; then continue; fi
+                mkdir -p "$LIVE/${prefix}_${res}"
+                outs+=(-map "$top_idx" "${ENC360[@]}" $(hls_out "${prefix}_${res}"))
+                score=$((score+360))
+                continue
+            fi
+            if [ "$mode" = "enc720s" ]; then
+                # 720p — средняя ступень ABR, тоже энкод из топ-входа (со скейлом)
+                if [ -z "$top_idx" ]; then continue; fi
+                mkdir -p "$LIVE/${prefix}_${res}"
+                outs+=(-map "$top_idx" "${ENC720S[@]}" $(hls_out "${prefix}_${res}"))
+                score=$((score+720))
+                continue
+            fi
             read -r sres surl <<< "$(pick_slot "$res" "$best_body")"
             [ -z "$sres" ] && continue
             if [ -z "${in_idx[$sres]:-}" ]; then
                 ins+=(-user_agent "$UA" -reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 10 \
                     -reconnect_on_http_error "404,410,429,500,502,503,504" -i "$surl")
-                in_idx[$sres]=$idx; idx=$((idx+1))
+                in_idx[$sres]=$idx; top_idx=$idx; idx=$((idx+1))
             fi
             mkdir -p "$LIVE/${prefix}_${res}"
             if [ "$mode" = "enc720" ] && [ "$sres" = "720" ]; then
@@ -244,11 +297,11 @@ run_zabava() {
 nginx   # daemon-режим, слушает 127.0.0.1:8080 (см. nginx.conf)
 
 # потоки: Ю (720=перекод fast, 360=copy), два rutube 24/7 (все copy), zabava
-run_rutube_stream "5c9327074e25ca86f3111d4085cbbb65" "u"  "Ю"                          "720:enc720 360:copy" &
+run_rutube_stream "5c9327074e25ca86f3111d4085cbbb65" "u"  "Ю"                          "720:enc720 360:enc360" &
 sleep 4
-run_rutube_stream "300560a65014ec501a25b1f79df9ad90" "s2" "Rutube 24/7 (Кино и сериалы)" "1080:enc1080 360:copy" &
+run_rutube_stream "300560a65014ec501a25b1f79df9ad90" "s2" "Rutube 24/7 (Кино и сериалы)" "1080:enc1080 720:enc720s 360:enc360" &
 sleep 4
-run_rutube_stream "b3019a8983105f5e33f038246f860c32" "s3" "Rutube 24/7 (канал №3)"      "1080:enc1080 360:copy" &
+run_rutube_stream "b3019a8983105f5e33f038246f860c32" "s3" "Rutube 24/7 (канал №3)"      "1080:enc1080 720:enc720s 360:enc360" &
 sleep 4
 run_zabava &
 
