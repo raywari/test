@@ -52,8 +52,8 @@ hls_out() { # $1=dir — окно 12x6с=72с, чтобы плеер переж�
 }
 
 # 720p канала Ю: перекод вниз (путь Азия<->Франкфурт проседает до 1.5 Мбит/с).
-# preset fast — качество заметно лучше ultrafast, CPU позволяет.
-ENC720=(-c:v libx264 -preset fast -b:v 1800k -maxrate 2000k -bufsize 3000k \
+# preset veryfast: качество почти как fast, CPU втрое дешевле (load ~1.2 против ~3).
+ENC720=(-c:v libx264 -preset veryfast -b:v 1800k -maxrate 2000k -bufsize 3000k \
     -force_key_frames "expr:gte(t,n_forced*6)" -c:a copy)
 
 regen_root_playlist() { # корневой playlist.m3u: только реально живущие выходы
