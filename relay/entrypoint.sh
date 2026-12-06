@@ -215,15 +215,21 @@ run_rutube_stream() { # $1="id1 id2 ..." $2=prefix $3=fallback_title $4=вари
 }
 
 run_zabava() {
+    local die_count=0 start lived pause
     while true; do
         Z=$(fetch_zabava || true)
         if [ -z "$Z" ]; then echo "[$(date -u +%T)] zabava: манифест недоступен, retry 15с"; sleep 15; continue; fi
         mkdir -p "$LIVE/u_450"
+        start=$(date +%s)
         ffmpeg -hide_banner -loglevel warning -nostdin -user_agent "$UA" \
-            -reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5 -i "$Z" \
+            -reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 10 \
+            -reconnect_on_http_error "404,410,429,500,502,503,504" -i "$Z" \
             -map 0 -c copy $(hls_out u_450)
-        echo "[$(date -u +%T)] zabava: ffmpeg завершился (код $?), retry 5с"
-        sleep 5
+        lived=$(( $(date +%s) - start ))
+        if [ "$lived" -gt 120 ]; then die_count=0; else die_count=$((die_count+1)); fi
+        if [ "$die_count" -ge 3 ]; then pause=60; else pause=5; fi
+        echo "[$(date -u +%T)] zabava: ffmpeg завершился (код $?, жил ${lived}с), retry ${pause}с"
+        sleep $pause
     done
 }
 
@@ -232,9 +238,9 @@ nginx   # daemon-режим, слушает 127.0.0.1:8080 (см. nginx.conf)
 # потоки: Ю (720=перекод fast, 360=copy), два rutube 24/7 (все copy), zabava
 run_rutube_stream "5c9327074e25ca86f3111d4085cbbb65" "u"  "Ю"                          "720:enc720 360:copy" &
 sleep 4
-run_rutube_stream "300560a65014ec501a25b1f79df9ad90" "s2" "Rutube 24/7 (Кино и сериалы)" "1080:enc1080 720:enc720 360:copy" &
+run_rutube_stream "300560a65014ec501a25b1f79df9ad90" "s2" "Rutube 24/7 (Кино и сериалы)" "1080:copy 720:enc720 360:copy" &
 sleep 4
-run_rutube_stream "b3019a8983105f5e33f038246f860c32" "s3" "Rutube 24/7 (канал №3)"      "1080:enc1080 720:enc720 360:copy" &
+run_rutube_stream "b3019a8983105f5e33f038246f860c32" "s3" "Rutube 24/7 (канал №3)"      "1080:copy 720:enc720 360:copy" &
 sleep 4
 run_zabava &
 
