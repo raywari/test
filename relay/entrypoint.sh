@@ -58,6 +58,47 @@ hls_out() { # $1=dir — окно 12x6с=72с, чтобы плеер переж�
         -hls_segment_filename "$LIVE/$1/seg_%05d.ts" "$LIVE/$1/index.m3u8"
 }
 
+# Delayed-каналы (24/7-миксы): ffmpeg пишет raw-ось 2.5ч, клиент получает сегменты
+# со сдвигом DELAY_S (2 часа) — сбои источника отрабатываются «за кадром».
+DELAYED="s2 s3"
+DELAY_S=7200
+
+hls_out_raw() { # $1=dir — raw-ось для delayed-каналов: окно 1500x6с=2.5ч
+    mkdir -p "$LIVE/${1}_raw"
+    echo -f hls -hls_time 6 -hls_list_size 1500 -hls_flags delete_segments+append_list \
+        -hls_segment_filename "$LIVE/${1}_raw/seg_%05d.ts" "$LIVE/${1}_raw/index.m3u8"
+}
+
+gen_delayed() { # $1=prefix — клиентский index.m3u8: сегменты raw с возрастом >= DELAY_S, окно 12
+    local p=$1 raw="$LIVE/${p}_720raw/index.m3u8" out="$LIVE/${p}_720/index.m3u8"
+    [ -s "$raw" ] || return 0
+    local now=$(date +%s) inf line name m age buf="" count=0
+    while IFS= read -r line; do
+        case "$line" in
+            \#EXTINF*) inf="$line";;
+            seg_*.ts)
+                name="$line"
+                m=$(stat -c %Y "$LIVE/${p}_720raw/$name" 2>/dev/null) || { inf=""; continue; }
+                age=$((now-m))
+                inf=""
+                [ "$age" -lt "$DELAY_S" ] && continue
+                buf="$buf"$'\n'"$inf"$'\n'"../${p}_720raw/$name"
+                count=$((count+1))
+                ;;
+        esac
+    done < "$raw"
+    [ "$count" -eq 0 ] && return 0
+    local tail24 firstseq
+    tail24=$(printf '%s' "$buf" | tail -24)
+    firstseq=$(printf '%s' "$buf" | grep -oE "seg_[0-9]+\.ts" | tail -12 | head -1 | tr -dc 0-9)
+    firstseq=$((10#$firstseq))
+    {
+        echo "#EXTM3U"; echo "#EXT-X-VERSION:3"; echo "#EXT-X-TARGETDURATION:6"
+        echo "#EXT-X-MEDIA-SEQUENCE:$firstseq"
+        printf '%s\n' "$tail24"
+    } > "$out"
+}
+
 # Единый 720p-энкод для всех каналов: вход = нативный 720 (1080 не трогаем),
 # 1500k CBR superfast (юзер: безопасно для 720p, минус трафик).
 ENC720=(-c:v libx264 -preset superfast -threads 2 -b:v 1500k -maxrate 1500k -bufsize 3000k \
@@ -79,6 +120,7 @@ regen_root_playlist() { # корневой playlist.m3u: только реаль
     for f in "$LIVE"/*/index.m3u8; do
         [ -f "$f" ] || continue
         dir=$(basename "$(dirname "$f")")
+        case "$dir" in *_raw) continue;; esac
         prefix="${dir%_*}"; res="${dir##*_}"
         title=""; logo=""
         if [ -s "$LIVE/$prefix.title" ]; then title=$(cat "$LIVE/$prefix.title"); fi
@@ -117,6 +159,8 @@ regen_root_playlist() { # корневой playlist.m3u: только реаль
     done
     printf '%s\n' "$out" > "$ROOT/playlist.m3u"
     [ -s /mnt/now/epg.xml ] && cp /mnt/now/epg.xml "$ROOT/epg.xml" 2>/dev/null || true
+    # delayed-плейлисты s2/s3: клиентское окно со сдвигом DELAY_S (2 часа)
+    for p in $DELAYED; do gen_delayed "$p"; done
 }
 
 pick_slot() { # $1=слот (1080|720|360) $2=master_body -> "res url": лучший ≤ слота, иначе худший выше
@@ -206,10 +250,15 @@ run_rutube_stream() { # $1="id1 id2 ..." $2=prefix $3=fallback_title $4=вари
                 in_idx[$sres]=$idx; top_idx=$idx; top_res=$sres; idx=$((idx+1))
             fi
             mkdir -p "$LIVE/${prefix}_${res}"
-            if [ "$mode" = "enc720" ] && [ "$sres" = "720" ]; then
+            if [ "$mode" = "enc720d" ]; then
+                # delayed-канал: любые выходы пишутся в raw-ось (клиент получит со сдвигом DELAY_S)
+                if [ "$sres" = "720" ]; then
+                    outs+=(-map "${in_idx[$sres]}" "${ENC720[@]}" $(hls_out_raw "${prefix}_${res}"))
+                else
+                    outs+=(-map "${in_idx[$sres]}" -c copy $(hls_out_raw "${prefix}_${res}"))
+                fi
+            elif [ "$mode" = "enc720" ] && [ "$sres" = "720" ]; then
                 outs+=(-map "${in_idx[$sres]}" "${ENC720[@]}" $(hls_out "${prefix}_${res}"))
-            elif [ "$mode" = "enc1080" ] && [ "$sres" = "1080" ]; then
-                outs+=(-map "${in_idx[$sres]}" "${ENC1080[@]}" $(hls_out "${prefix}_${res}"))
             else
                 outs+=(-map "${in_idx[$sres]}" -c copy $(hls_out "${prefix}_${res}"))
             fi
@@ -287,8 +336,9 @@ sleep 4
 ( while true; do
     sleep 60
     now=$(date +%s)
-    for d in "$LIVE"/*/; do
-        dir=$(basename "$d")
+    for dir in u_720 s2_720raw s3_720raw; do
+        d="$LIVE/$dir/"
+        [ -d "$d" ] || continue
         newest=$(ls -t "$d" 2>/dev/null | grep "^seg_" | head -1)
         [ -z "$newest" ] && continue
         m=$(stat -c %Y "$d$newest" 2>/dev/null) || continue
