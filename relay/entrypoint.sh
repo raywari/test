@@ -72,7 +72,8 @@ hls_out_raw() { # $1=dir — raw-ось для delayed-каналов: окно 
 gen_delayed() { # $1=prefix — клиентский index.m3u8: сегменты raw с возрастом >= DELAY_S, окно 12.
     # Bootstrap: пока ось не набрала DELAY_S — отдаём живой хвост (404 недопустим),
     # сдвиг нарастает сам по мере накопления оси.
-    local p=$1 raw="$LIVE/${p}_720raw/index.m3u8" out="$LIVE/${p}_720/index.m3u8"
+    local p=$1
+    local raw="$LIVE/${p}_720raw/index.m3u8" out="$LIVE/${p}_720/index.m3u8"
     [ -s "$raw" ] || return 0
     local now=$(date +%s) inf line name m age bufA="" bufB="" countA=0
     while IFS= read -r line; do
