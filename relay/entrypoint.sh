@@ -19,8 +19,17 @@ mkdir -p "$LIVE"
 STATE="/mnt/state"; [ -d "$STATE" ] || STATE="$LIVE"
 
 fetch_api() { # $1=video_id -> тело API (в нём и title, и ссылка на мастер)
-    curl -s -m 30 -x "$PROXY" -A "$UA" -H "Referer: https://rutube.ru/" \
-        "https://rutube.ru/api/play/options/${1}/?format=json"
+    # Dual-path: сначала через прокси (основной путь — API геоблокнут из ЕС),
+    # при пустом ответе — прямая попытка (fallback на случай смерти VLESS-сервера)
+    local out
+    out=$(curl -s -m 30 -x "$PROXY" -A "$UA" -H "Referer: https://rutube.ru/" \
+        "https://rutube.ru/api/play/options/${1}/?format=json" 2>/dev/null) || true
+    if [ "${#out}" -lt 100 ]; then
+        out=$(curl -s -m 20 -A "$UA" -H "Referer: https://rutube.ru/" \
+            "https://rutube.ru/api/play/options/${1}/?format=json" 2>/dev/null) || true
+        [ -n "$out" ] && echo "[$(date -u +%T)] fetch_api: прокси мёртв, отвечено напрямую (${#out} байт)" >&2
+    fi
+    printf '%s' "$out"
 }
 
 api_master() { # $1=api_body -> master url
@@ -164,7 +173,9 @@ run_rutube_stream() { # $1="id1 id2 ..." $2=prefix $3=fallback_title $4=вари
         if [ -z "$best_id" ] || [ "$best_have" -le 0 ]; then
             if [ -s "$STATE/$prefix.cache" ]; then
                 age=$(( $(date +%s) - $(cat "$STATE/$prefix.cache.ts" 2>/dev/null || echo 0) ))
-                if [ "$age" -lt 21600 ]; then
+                # 7 дней: variant-токены Рутуба живут сутками (наблюдалось 33+ часов),
+                # кэш-план может стримить дни, пока прокси/API мертвы
+                if [ "$age" -lt 604800 ]; then
                     best_body=$(cat "$STATE/$prefix.cache"); best_id="cache"; used_cache=1
                     best_have=$(plan_score "$best_body" "$variants")
                     echo "[$(date -u +%T)] $prefix: API пусто, играю по кэшу мастера (возраст ${age}с, score=$best_have)"
@@ -270,6 +281,23 @@ run_rutube_stream "b3019a8983105f5e33f038246f860c32" "s3" "Rutube 24/7 (кана
 sleep 4
 
 ( while true; do regen_root_playlist; sleep 30; done ) &
+
+# Watchdog зомби-энкодеров: ffmpeg жив, а сегменты канала застряли >3 мин
+# (мёртвый инпут при живом процессе, как в инциденте 2026-12-08) — kill, цикл перепланирует
+( while true; do
+    sleep 60
+    now=$(date +%s)
+    for d in "$LIVE"/*/; do
+        dir=$(basename "$d")
+        newest=$(ls -t "$d" 2>/dev/null | grep "^seg_" | head -1)
+        [ -z "$newest" ] && continue
+        m=$(stat -c %Y "$d$newest" 2>/dev/null) || continue
+        [ $((now - m)) -le 180 ] && continue
+        pids=$(pgrep -f "$LIVE/$dir/seg_" 2>/dev/null) || continue
+        echo "[$(date -u +%T)] watchdog: $dir застрял ($((now-m))с) — убиваю ffmpeg (${pids})"
+        kill -9 $pids 2>/dev/null
+    done
+done ) &
 
 wait -n
 echo "[$(date -u +%T)] один из воркеров завершился — перезапускаю контейнер"
