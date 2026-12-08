@@ -1,7 +1,7 @@
-#EXTM3U url-tvg="https://controlling-import-reliability-market.trycloudflare.com/epg.xml" x-tvg-url="https://controlling-import-reliability-market.trycloudflare.com/epg.xml"
+#EXTM3U url-tvg="https://float-regular-remainder-variables.trycloudflare.com/epg.xml" x-tvg-url="https://float-regular-remainder-variables.trycloudflare.com/epg.xml"
 #EXTINF:-1 tvg-id="u" tvg-name="Ю" tvg-logo="https://pic.rtbcdn.ru/user/aa/d1/aad18574ca01169022fd46514b0c69ed.jpg" group-title="Развлекательные",Ю 720p
-https://controlling-import-reliability-market.trycloudflare.com/live/u_720/index.m3u8
+https://float-regular-remainder-variables.trycloudflare.com/live/u_720/index.m3u8
 #EXTINF:-1 tvg-id="s2" tvg-name="Фильмач" tvg-logo="https://pic.rtbcdn.ru/user/d0/24/d02422c0078c8517a1a4c2678a25529b.jpg" group-title="Развлекательные",Фильмач 720p
-https://controlling-import-reliability-market.trycloudflare.com/live/s2_720/index.m3u8
+https://float-regular-remainder-variables.trycloudflare.com/live/s2_720/index.m3u8
 #EXTINF:-1 tvg-id="s3" tvg-name="Анимач" tvg-logo="https://pic.rtbcdn.ru/user/3c/0b/3c0babf7d93dab49051fd17c08b634b1.jpg" group-title="Развлекательные",Анимач 720p
-https://controlling-import-reliability-market.trycloudflare.com/live/s3_720/index.m3u8
+https://float-regular-remainder-variables.trycloudflare.com/live/s3_720/index.m3u8
