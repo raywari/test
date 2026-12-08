@@ -81,7 +81,7 @@ gen_delayed() { # $1=prefix — клиентский index.m3u8: сегмент�
             \#EXTINF*) inf="$line";;
             seg_*.ts)
                 name="$line"
-                m=$(stat -c %Y "$LIVE/${p}_720raw/$name" 2>/dev/null) || { inf=""; continue; }
+                m=$(stat -c %Y "$LIVE/${p}_720_raw/$name" 2>/dev/null) || { inf=""; continue; }
                 age=$((now-m))
                 inf=""
                 if [ "$age" -ge "$DELAY_S" ]; then
@@ -349,7 +349,7 @@ sleep 4
 ( while true; do
     sleep 60
     now=$(date +%s)
-    for dir in u_720 s2_720raw s3_720raw; do
+    for dir in u_720 s2_720_raw s3_720_raw; do
         d="$LIVE/$dir/"
         [ -d "$d" ] || continue
         newest=$(ls -t "$d" 2>/dev/null | grep "^seg_" | head -1)
