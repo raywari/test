@@ -6,7 +6,7 @@
 #  - детект лагов: возраст сегментов >90с = событие LAG
 # Лог: /home/ubuntu/u-relay-state/monitor2h.log, сводка: /home/ubuntu/u-relay-state/monitor2h.summary
 set -u
-BASE="$HOME/u-relay"
+BASE="/home/ubuntu/u-relay"
 LOG="$BASE/monitor2h.log"
 SUM="$BASE/monitor2h.summary"
 END=$(( $(date +%s) + 7200 ))
