@@ -69,10 +69,12 @@ hls_out_raw() { # $1=dir — raw-ось для delayed-каналов: окно 
         -hls_segment_filename "$LIVE/${1}_raw/seg_%05d.ts" "$LIVE/${1}_raw/index.m3u8"
 }
 
-gen_delayed() { # $1=prefix — клиентский index.m3u8: сегменты raw с возрастом >= DELAY_S, окно 12
+gen_delayed() { # $1=prefix — клиентский index.m3u8: сегменты raw с возрастом >= DELAY_S, окно 12.
+    # Bootstrap: пока ось не набрала DELAY_S — отдаём живой хвост (404 недопустим),
+    # сдвиг нарастает сам по мере накопления оси.
     local p=$1 raw="$LIVE/${p}_720raw/index.m3u8" out="$LIVE/${p}_720/index.m3u8"
     [ -s "$raw" ] || return 0
-    local now=$(date +%s) inf line name m age buf="" count=0
+    local now=$(date +%s) inf line name m age bufA="" bufB="" countA=0
     while IFS= read -r line; do
         case "$line" in
             \#EXTINF*) inf="$line";;
@@ -81,21 +83,31 @@ gen_delayed() { # $1=prefix — клиентский index.m3u8: сегмент�
                 m=$(stat -c %Y "$LIVE/${p}_720raw/$name" 2>/dev/null) || { inf=""; continue; }
                 age=$((now-m))
                 inf=""
-                [ "$age" -lt "$DELAY_S" ] && continue
-                buf="$buf"$'\n'"$inf"$'\n'"../${p}_720raw/$name"
-                count=$((count+1))
+                if [ "$age" -ge "$DELAY_S" ]; then
+                    bufA="$bufA"$'\n'"$inf"$'\n'"../${p}_720raw/$name"
+                    countA=$((countA+1))
+                else
+                    bufB="$bufB"$'\n'"$inf"$'\n'"../${p}_720raw/$name"
+                fi
                 ;;
         esac
     done < "$raw"
-    [ "$count" -eq 0 ] && return 0
-    local tail24 firstseq
-    tail24=$(printf '%s' "$buf" | tail -24)
-    firstseq=$(printf '%s' "$buf" | grep -oE "seg_[0-9]+\.ts" | tail -12 | head -1 | tr -dc 0-9)
+    local body
+    if [ "$countA" -ge 12 ]; then
+        body=$(printf '%s' "$bufA" | tail -24)   # устойчивый режим: хвост старше 2ч
+    elif [ "$countA" -gt 0 ]; then
+        body=$(printf '%s' "$bufA" | tail -24)   # переходный: частичный сдвиг
+    else
+        body=$(printf '%s' "$bufB" | tail -24)   # bootstrap: ось моложе 2ч — live-хвост
+    fi
+    [ -z "$body" ] && return 0
+    local firstseq
+    firstseq=$(printf '%s' "$body" | grep -oE "seg_[0-9]+\.ts" | head -1 | tr -dc 0-9)
     firstseq=$((10#$firstseq))
     {
         echo "#EXTM3U"; echo "#EXT-X-VERSION:3"; echo "#EXT-X-TARGETDURATION:6"
         echo "#EXT-X-MEDIA-SEQUENCE:$firstseq"
-        printf '%s\n' "$tail24"
+        printf '%s\n' "$body"
     } > "$out"
 }
 
