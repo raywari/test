@@ -320,13 +320,13 @@ run_rutube_stream() { # $1="id1 id2 ..." $2=prefix $3=fallback_title $4=вари
 nginx   # daemon-режим, слушает 127.0.0.1:8080 (см. nginx.conf)
 
 # потоки: Ю (720-энкод + 360-энкод), два rutube 24/7 (1080/720/360 — энкоды одного входа)
-# Один 720p-выход на канал (юзер: 1080/360 убраны; энкод только с натива 1080,
-# деградация 720/360 = ремукс). Ю: энкод с нативного 720.
+# Один 720p-выход на канал. Ю — live (телепрограмма). s2/s3 — delayed (энкод в raw-ось,
+# клиент получает со сдвигом DELAY_S=2ч: сбои источников отрабатываются за кадром).
 run_rutube_stream "5c9327074e25ca86f3111d4085cbbb65" "u"  "Ю"                          "720:enc720" &
 sleep 4
-run_rutube_stream "300560a65014ec501a25b1f79df9ad90" "s2" "Rutube 24/7 (Кино и сериалы)" "720:enc720" &
+run_rutube_stream "300560a65014ec501a25b1f79df9ad90" "s2" "Rutube 24/7 (Кино и сериалы)" "720:enc720d" &
 sleep 4
-run_rutube_stream "b3019a8983105f5e33f038246f860c32" "s3" "Rutube 24/7 (канал №3)"      "720:enc720" &
+run_rutube_stream "b3019a8983105f5e33f038246f860c32" "s3" "Rutube 24/7 (канал №3)"      "720:enc720d" &
 sleep 4
 
 ( while true; do regen_root_playlist; sleep 30; done ) &
