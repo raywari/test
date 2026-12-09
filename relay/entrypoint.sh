@@ -70,12 +70,19 @@ hls_out_raw() { # $1=dir — raw-ось для delayed-каналов: окно 
 }
 
 gen_delayed() { # $1=prefix — клиентский index.m3u8: сегменты raw с возрастом >= DELAY_S, окно 12.
-    # Bootstrap: пока ось не набрала DELAY_S — отдаём живой хвост (404 недопустим),
-    # сдвиг нарастает сам по мере накопления оси.
+    # Сдвиг = min(DELAY_S, возраст оси - 162с): клиент всегда получает максимально
+    # доступный запас из записанного кэша (окно 12 сегментов у старого края оси).
     local p=$1
     local raw="$LIVE/${p}_720_raw/index.m3u8" out="$LIVE/${p}_720/index.m3u8"
     [ -s "$raw" ] || return 0
-    local now=$(date +%s) inf line name m age bufA="" bufB="" countA=0
+    local now=$(date +%s) inf line name m age buf="" count=0 minage=0 oldest_file
+    oldest_file=$(ls -tr "$LIVE/${p}_720_raw/"seg_*.ts 2>/dev/null | head -1)
+    if [ -n "$oldest_file" ]; then
+        m=$(stat -c %Y "$oldest_file" 2>/dev/null || echo $now)
+        minage=$((now - m - 162))
+        [ "$minage" -gt "$DELAY_S" ] && minage=$DELAY_S
+        [ "$minage" -lt 0 ] && minage=0
+    fi
     while IFS= read -r line; do
         case "$line" in
             \#EXTINF*) inf="$line";;
@@ -83,23 +90,17 @@ gen_delayed() { # $1=prefix — клиентский index.m3u8: сегмент�
                 name="$line"
                 m=$(stat -c %Y "$LIVE/${p}_720_raw/$name" 2>/dev/null) || { inf=""; continue; }
                 age=$((now-m))
-                if [ "$age" -ge "$DELAY_S" ]; then
-                    bufA="$bufA"$'\n'"$inf"$'\n'"../${p}_720_raw/$name"
-                    countA=$((countA+1))
-                else
-                    bufB="$bufB"$'\n'"$inf"$'\n'"../${p}_720_raw/$name"
+                if [ "$age" -ge "$minage" ]; then
+                    buf="$buf"$'\n'"$inf"$'\n'"../${p}_720_raw/$name"
+                    count=$((count+1))
                 fi
                 inf=""
                 ;;
         esac
     done < "$raw"
     local body
-    if [ "$countA" -ge 12 ]; then
-        body=$(printf '%s' "$bufA" | tail -24)   # устойчивый режим: хвост старше 2ч
-    elif [ "$countA" -gt 0 ]; then
-        body=$(printf '%s' "$bufA" | tail -24)   # переходный: частичный сдвиг
-    else
-        body=$(printf '%s' "$bufB" | tail -24)   # bootstrap: ось моложе 2ч — live-хвост
+    if [ "$count" -ge 12 ]; then
+        body=$(printf '%s' "$buf" | tail -24)    # 12 сегментов с максимальным доступным запасом
     fi
     [ -z "$body" ] && return 0
     local firstseq
