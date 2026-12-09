@@ -1,10 +1,27 @@
 services:
   u-relay:
-    build: .
-    container_name: u-relay
+    build:
+      context: ${BUILD_CONTEXT:-.}
+    container_name: ${CONTAINER_NAME:-hls-relay}
     # host-сеть + nginx на 127.0.0.1:8080 => докер не трогает iptables/фаервол вообще
     network_mode: host
     restart: unless-stopped
+    stop_grace_period: 15s
     environment:
       # другой канал Rutube: подставь свой VIDEO_ID
       - VIDEO_ID=5c9327074e25ca86f3111d4085cbbb65
+      - PROXY=http://127.0.0.1:10809
+    volumes:
+      # состояние (кэш мастеров, lastre, last_edge) вне публичного корня nginx
+      - /home/ubuntu/u-relay-state:/var/lib/relay-state
+    healthcheck:
+      test: ["CMD", "curl", "-s", "--connect-timeout", "5", "-m", "5", "-o", "/dev/null", "-w", "%{http_code}", "http://127.0.0.1:8080/playlist.m3u"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"

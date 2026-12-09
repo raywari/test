@@ -1,8 +1,10 @@
 import argparse
 import json
 import os
+import random
 import re
 import sys
+import tempfile
 import time
 import urllib.request
 
@@ -30,6 +32,22 @@ TTL_SECONDS = 5 * 24 * 60 * 60       # 5-day TTL per requirement
 SAFETY_MARGIN = 60 * 60            # refresh 1h before expiry
 
 
+def atomic_write_text(path: str, content: str) -> None:
+    d = os.path.dirname(path) or "."
+    fd, tmp = tempfile.mkstemp(dir=d, prefix=os.path.basename(path) + ".", suffix=".tmp")
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(content)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+
+def backoff_sleep(attempt: int) -> None:
+    """Экспоненциальный backoff с jitter (1,2,4,8... сек, ±50%)."""
+    base = min(30, 2 ** (attempt - 1))
+    time.sleep(int(base * (0.5 + random.random())))
+
+
 def fetch_text(url: str, max_retries: int = 5, timeout: int = 25) -> str:
     req = urllib.request.Request(url, headers=HEADERS)
     last_error = None
@@ -43,7 +61,7 @@ def fetch_text(url: str, max_retries: int = 5, timeout: int = 25) -> str:
             if attempt < max_retries:
                 sleep_time = attempt * 2
                 print(f"Повтор через {sleep_time} сек...", file=sys.stderr)
-                time.sleep(sleep_time)
+                backoff_sleep(attempt)
     raise last_error
 
 
@@ -85,9 +103,14 @@ def load_state():
 
 
 def save_state(state):
-    with open(STATE_FILE, "w", encoding="utf-8") as f:
+    d = os.path.dirname(STATE_FILE) or "."
+    fd, tmp = tempfile.mkstemp(dir=d, prefix=os.path.basename(STATE_FILE) + ".", suffix=".tmp")
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump(state, f, indent=2, ensure_ascii=False)
         f.write("\n")
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, STATE_FILE)
 
 
 def build_m3u_entry(name_suffix: str, stream_url: str) -> str:
@@ -188,13 +211,11 @@ def main(force: bool = False):
 
     # 5. Запись текстовых файлов
     if stream_720p:
-        with open(OUTPUT_TXT_720, "w", encoding="utf-8") as f:
-            f.write(stream_720p + "\n")
+        atomic_write_text(OUTPUT_TXT_720, stream_720p + "\n")
         print(f"Успешно записано в {OUTPUT_TXT_720}")
 
     if stream_360p:
-        with open(OUTPUT_TXT_360, "w", encoding="utf-8") as f:
-            f.write(stream_360p + "\n")
+        atomic_write_text(OUTPUT_TXT_360, stream_360p + "\n")
         print(f"Успешно записано в {OUTPUT_TXT_360}")
 
     # 6. Запись playlist.m3u
@@ -205,8 +226,7 @@ def main(force: bool = False):
         streams["360p"] = stream_360p
 
     m3u_content = build_m3u_content(streams)
-    with open(OUTPUT_M3U, "w", encoding="utf-8") as f:
-        f.write(m3u_content)
+    atomic_write_text(OUTPUT_M3U, m3u_content)
     print(f"Успешно записано в {OUTPUT_M3U}")
 
     # 7. Сохранение состояния и времени истечения

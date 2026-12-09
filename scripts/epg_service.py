@@ -8,6 +8,7 @@
 # icon на каналах и программах, гарантия покрытия "сейчас" (дыры чата не оставляют пустого EPG).
 import json
 import os
+import random
 import statistics
 import time
 import urllib.request
@@ -15,10 +16,17 @@ from datetime import datetime, timedelta, timezone
 from xml.sax.saxutils import escape
 
 OUT_DIR = "/home/ubuntu/u-now"
-PROXY = "http://127.0.0.1:10809"
+PROXY_SOCKS_PORT = os.environ.get("PROXY_SOCKS_PORT", "10809")
+PROXY = f"socks5h://127.0.0.1:{PROXY_SOCKS_PORT}"
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 CHAT_IDS = {"s2": "300560a65014ec501a25b1f79df9ad90", "s3": "b3019a8983105f5e33f038246f860c32"}
 PREFIX = "Сейчас в эфире: "
+
+
+def backoff_sleep(attempt):
+    """Экспоненциальный backoff с jitter (первые попытки короткие)."""
+    base = min(30, 2 ** (attempt - 1))
+    return int(base * (0.5 + random.random()))
 MSK = timezone(timedelta(hours=3))
 LOGOS = {
     "u": "https://pic.rtbcdn.ru/user/aa/d1/aad18574ca01169022fd46514b0c69ed.jpg",
@@ -28,23 +36,35 @@ LOGOS = {
 NAMES = {"u": "Ю", "s2": "Фильмач", "s3": "Анимач"}
 CATS = {"u": "Развлекательные", "s2": "Кино и сериалы", "s3": "Аниме"}
 
-_opener_proxy = urllib.request.build_opener(
-    urllib.request.ProxyHandler({"http": PROXY, "https": PROXY}))
-_opener_direct = urllib.request.build_opener()
-
-
 def http_get(url, use_proxy=False, timeout=10):
-    opener = _opener_proxy if use_proxy else _opener_direct
+    # Оператор создаётся на каждый вызов: соединение с proxy перезапускается,
+    # чтобы после падения прокси новые запросы шли напрямую/через новый канал.
+    if use_proxy:
+        opener = urllib.request.build_opener(
+            urllib.request.ProxyHandler({"http": PROXY, "https": PROXY}))
+    else:
+        opener = urllib.request.build_opener()
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*"})
     with opener.open(req, timeout=timeout) as resp:
         return resp.read()
 
 
 def atomic_write(path, content):
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write(content)
-    os.replace(tmp, path)
+    import tempfile
+    d = os.path.dirname(path) or "."
+    fd, tmp = tempfile.mkstemp(dir=d, prefix=os.path.basename(path) + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(content)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def fetch_chat_history(video_id, max_pages=2):
@@ -59,7 +79,7 @@ def fetch_chat_history(video_id, max_pages=2):
                 data = json.loads(http_get(url, use_proxy=use_proxy).decode("utf-8"))
                 break
             except Exception:
-                time.sleep(3)
+                backoff_sleep(1)
         if not data:
             break
         for msg in data.get("results", []):
@@ -92,7 +112,7 @@ def fetch_yu_card():
                 break
         except Exception:
             html = None
-        time.sleep(4)
+        backoff_sleep(1)
     if not html or len(html) < 5000:
         return None
     raw = re.findall(
@@ -218,6 +238,11 @@ def read_json(path):
 
 
 def main():
+    import signal
+    def _term(signum, frame):
+        raise SystemExit(0)
+    signal.signal(signal.SIGTERM, _term)
+    signal.signal(signal.SIGINT, _term)
     os.makedirs(OUT_DIR, exist_ok=True)
     last_catalog = 0
     yu_items = None

@@ -4,3 +4,5 @@ __pycache__/
 *.pyc
 node_modules/
 .wrangler/
+.DS_Store
+relay-backup-*

@@ -5,6 +5,7 @@
 # подписки (RU-страна) и подставляем лучший, рестартуя xray (ffmpeg не затрагиваются —
 # их инпуты идут мимо прокси, поэтому смена прокси бесшовна для зрителей).
 import base64
+import fcntl
 import json
 import os
 import subprocess
@@ -90,22 +91,64 @@ def candidate_from_uri(uri, tag):
     return {"protocol": "vless", "settings": {"vnext": [{"address": p.hostname, "port": p.port or 443, "users": [user]}]}, "streamSettings": stream, "_tag": tag}
 
 
+def remap_ports(obj):
+    """Рекурсивно заменяет хардкод-порты на тестовые (без строковой замены по всему JSON)."""
+    if isinstance(obj, dict):
+        return {k: remap_ports(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [remap_ports(v) for v in obj]
+    if obj == 10808:
+        return 11118
+    if obj == 10809:
+        return TEST_PORT
+    return obj
+
+
+def load_json_file(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def atomic_write_json(path, data):
+    import tempfile
+    d = os.path.dirname(path) or "."
+    fd, tmp = tempfile.mkstemp(dir=d, prefix=os.path.basename(path) + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2)
+            f.write("\n")
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
 def test_outbound(ob, tag):
     """Поднимает temp-xray с этим outbound, меряет время и валидность Рутуб API.
     Возвращает (ok, seconds, country)."""
-    cfg = json.load(open(CFG, encoding="utf-8"))
+    try:
+        with open(CFG, encoding="utf-8") as f:
+            cfg = json.load(f)
+    except Exception as e:
+        raise RuntimeError(f"не удалось прочитать {CFG}: {e}")
     cfg["outbounds"] = [json.loads(json.dumps(ob))]
     cfg["log"] = {"loglevel": "error"}
-    s = json.dumps(cfg).replace("10808", "11118").replace("10809", TEST_PORT)
+    cfg = remap_ports(cfg)
     path = "/tmp/xray_rot_test.json"
-    open(path, "w").write(s)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(cfg, f)
     pr = subprocess.Popen(["/usr/local/bin/xray", "run", "-c", path],
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(1.5)
     ok, secs, country = False, 999.0, "?"
     try:
         t0 = time.time()
-        r = subprocess.run(["curl", "-s", "-m", "20", "-x", f"http://127.0.0.1:{TEST_PORT}", "-A", UA,
+        r = subprocess.run(["curl", "-s", "--connect-timeout", "5", "-m", "20", "-x", f"http://127.0.0.1:{TEST_PORT}", "-A", UA,
                             "-H", "Referer: https://rutube.ru/",
                             "https://rutube.ru/api/play/options/5c9327074e25ca86f3111d4085cbbb65/?format=json"],
                            capture_output=True, text=True, timeout=25)
@@ -117,7 +160,7 @@ def test_outbound(ob, tag):
                 ok = True
         except Exception:
             pass
-        r2 = subprocess.run(["curl", "-s", "-m", "10", "-x", f"http://127.0.0.1:{TEST_PORT}", "https://ipinfo.io/json"],
+        r2 = subprocess.run(["curl", "-s", "--connect-timeout", "5", "-m", "10", "-x", f"http://127.0.0.1:{TEST_PORT}", "https://ipinfo.io/json"],
                             capture_output=True, text=True, timeout=12)
         try:
             country = json.loads(r2.stdout).get("country", "?")
@@ -133,20 +176,21 @@ def test_outbound(ob, tag):
 
 
 def apply_outbound(ob):
-    cfg = json.load(open(CFG, encoding="utf-8"))
+    try:
+        with open(CFG, encoding="utf-8") as f:
+            cfg = json.load(f)
+    except Exception as e:
+        raise RuntimeError(f"не удалось прочитать {CFG}: {e}")
     clean = {k: v for k, v in ob.items() if not k.startswith("_")}
     cfg["outbounds"] = [clean]
-    tmp = CFG + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(cfg, f, indent=2)
-    os.replace(tmp, CFG)
+    atomic_write_json(CFG, cfg)
     subprocess.run(["sudo", "-n", "systemctl", "restart", "xray"], check=False)
     time.sleep(3)
 
 
 def main():
     log("=== proxy-rotate: старт ===")
-    cur = json.load(open(CFG, encoding="utf-8"))["outbounds"][0]
+    cur = load_json_file(CFG)["outbounds"][0]
     cur_tag = "vpnjantit(текущий)"
     cur_ok, cur_secs, cur_country = test_outbound(cur, cur_tag)
     log(f"текущий ({cur_tag}): ok={cur_ok}, {cur_secs:.1f}s, страна={cur_country}")
@@ -157,7 +201,7 @@ def main():
     # кандидаты: sing-box подписка (RU) + явно вручную добавленный vpnjantit URI (если есть файл)
     cands = []
     try:
-        raw = subprocess.run(["curl", "-s", "-m", "30", SUB_URL], capture_output=True, timeout=35).stdout
+        raw = subprocess.run(["curl", "-s", "--connect-timeout", "5", "-m", "30", SUB_URL], capture_output=True, timeout=35).stdout
         sb = json.loads(raw)
         for ob in (sb.get("outbounds") or []):
             x = singbox_to_xray_outbound(ob)
@@ -195,10 +239,18 @@ def main():
         return 0
     log(f"переключаюсь на {tag} ({secs:.1f}s)")
     apply_outbound(ob)
-    ok2, s2_, c2 = test_outbound(json.load(open(CFG))["outbounds"][0], "после-переключения")
+    ok2, s2_, c2 = test_outbound(load_json_file(CFG)["outbounds"][0], "после-переключения")
     log(f"постпроверка: ok={ok2}, {s2_:.1f}s, страна={c2}")
     return 0 if ok2 else 1
 
 
 if __name__ == "__main__":
+    import fcntl
+    lock_path = "/tmp/proxy_rotate.lock"
+    lock_fd = open(lock_path, "w")
+    try:
+        fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        print("proxy_rotate: уже запущен (flock)", flush=True)
+        sys.exit(0)
     sys.exit(main())

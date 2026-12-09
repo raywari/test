@@ -1,9 +1,22 @@
 import os
 import sys
 import json
+import tempfile
 import urllib.parse
 
+def atomic_write_text(path: str, content: str) -> None:
+    d = os.path.dirname(path) or "."
+    fd, tmp = tempfile.mkstemp(dir=d, prefix=os.path.basename(path) + ".", suffix=".tmp")
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(content)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+
 def main():
+    PROXY_SOCKS_PORT = int(os.environ.get("PROXY_SOCKS_PORT", "10809"))
+    SOCKS_PORT = int(os.environ.get("SOCKS_PORT", "10808"))
     vless_uri = os.environ.get("VLESS_URI", "").strip()
     if not vless_uri:
         print("VLESS_URI is not set", file=sys.stderr)
@@ -62,7 +75,7 @@ def main():
         },
         "inbounds": [
             {
-                "port": 10808,
+                "port": SOCKS_PORT,
                 "listen": "127.0.0.1",
                 "protocol": "socks",
                 "settings": {
@@ -71,7 +84,7 @@ def main():
                 }
             },
             {
-                "port": 10809,
+                "port": PROXY_SOCKS_PORT,
                 "listen": "127.0.0.1",
                 "protocol": "http",
                 "settings": {}
@@ -102,8 +115,7 @@ def main():
             print(f"::add-mask::{sni}")
 
     out_path = sys.argv[1] if len(sys.argv) > 1 else "/tmp/xray_config.json"
-    with open(out_path, "w", encoding="utf-8") as f:
-        json.dump(config, f, indent=2)
+    atomic_write_text(out_path, json.dumps(config, indent=2) + "\n")
 
     print("Xray config generated successfully.")
 

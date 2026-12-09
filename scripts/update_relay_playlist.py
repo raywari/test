@@ -11,6 +11,7 @@
 import os
 import re
 import sys
+import tempfile
 
 LOGO_U = "https://pic.rtbcdn.ru/user/aa/d1/aad18574ca01169022fd46514b0c69ed.jpg"
 LOGO_FILMACH = "https://pic.rtbcdn.ru/user/d0/24/d02422c0078c8517a1a4c2678a25529b.jpg"
@@ -23,6 +24,16 @@ STREAMS = [
     ("Фильмач 720p", "live/s2_720/index.m3u8", LOGO_FILMACH, "s2"),
     ("Анимач 720p", "live/s3_720/index.m3u8", LOGO_ANIMACH, "s3"),
 ]
+
+
+def atomic_write_text(path: str, content: str) -> None:
+    d = os.path.dirname(path) or "."
+    fd, tmp = tempfile.mkstemp(dir=d, prefix=os.path.basename(path) + ".", suffix=".tmp")
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(content)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
 
 
 def main() -> int:
@@ -40,8 +51,7 @@ def main() -> int:
         entry = f'#EXTINF:-1 tvg-id="{tvg_id}" tvg-name="{label.split()[0]}" tvg-logo="{logo}" group-title="Развлекательные"'
         lines.append(f"{entry},{label}")
         lines.append(f"{url}/{path}")
-    with open(OUT, "w", encoding="utf-8") as f:
-        f.write("\n".join(lines) + "\n")
+    atomic_write_text(OUT, "\n".join(lines) + "\n")
     print(f"relay-playlist.m3u записан, туннель: {url}")
     return 0
 
