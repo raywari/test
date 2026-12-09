@@ -26,6 +26,7 @@ atomic_write() {
     local target="$1" t
     t=$(mktemp "${target}.XXXXXX") || return 1
     cat > "$t"
+    chmod 644 "$t"
     mv -f "$t" "$target"
 }
 

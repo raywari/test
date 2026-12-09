@@ -33,6 +33,7 @@ def atomic_write_text(path: str, content: str) -> None:
         f.write(content)
         f.flush()
         os.fsync(f.fileno())
+    os.chmod(tmp, 0o644)
     os.replace(tmp, path)
 
 
