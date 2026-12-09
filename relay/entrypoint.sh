@@ -70,19 +70,13 @@ hls_out_raw() { # $1=dir — raw-ось для delayed-каналов: окно 
 }
 
 gen_delayed() { # $1=prefix — клиентский index.m3u8: сегменты raw с возрастом >= DELAY_S, окно 12.
-    # Сдвиг = min(DELAY_S, возраст оси - 162с): клиент всегда получает максимально
-    # доступный запас из записанного кэша (окно 12 сегментов у старого края оси).
+    # Сдвиг КОНСТАНТЕН = DELAY_S (2ч): окно = сегменты age ∈ [DELAY_S, DELAY_S+72]
+    # и скользит за живым краем. Пока ось моложе 2ч — live-хвост (сдвиг 72с);
+    # при достижении 2ч окно единожды перескакивает на задержку и дальше стабильно.
     local p=$1
     local raw="$LIVE/${p}_720_raw/index.m3u8" out="$LIVE/${p}_720/index.m3u8"
     [ -s "$raw" ] || return 0
-    local now=$(date +%s) inf line name m age buf="" count=0 minage=0 oldest_file
-    oldest_file=$(ls -tr "$LIVE/${p}_720_raw/"seg_*.ts 2>/dev/null | head -1)
-    if [ -n "$oldest_file" ]; then
-        m=$(stat -c %Y "$oldest_file" 2>/dev/null || echo $now)
-        minage=$((now - m - 162))
-        [ "$minage" -gt "$DELAY_S" ] && minage=$DELAY_S
-        [ "$minage" -lt 0 ] && minage=0
-    fi
+    local now=$(date +%s) inf line name m age buf="" count=0 minage=$DELAY_S
     while IFS= read -r line; do
         case "$line" in
             \#EXTINF*) inf="$line";;
