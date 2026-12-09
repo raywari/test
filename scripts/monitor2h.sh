@@ -1,42 +1,61 @@
 #!/bin/bash
-# Двухчасовой мониторинг стрима (мандат raywari, 2026-12-08):
-#  - путь зрителя (через туннель, как из Вьетнама): манифест + сегмент u_720
-#  - серверная свежесть всех 3 выходов
-#  - РФ-плоскость: Рутуб API через прокси (байты/валидность)
-#  - детект лагов: возраст сегментов >90с = событие LAG
-# Лог: /home/ubuntu/u-relay-state/monitor2h.log, сводка: /home/ubuntu/u-relay-state/monitor2h.summary
+# 2-часовой мониторинг стрима v2 (мандат raywari):
+#  - u_720: клиентский каталог (live)
+#  - s2/s3: raw-ось (свежесть) + клиентское окно (сдвиг >= 7110с, иначе SHIFT-LOW)
+#  - путь зрителя через туннель: 3 манифеста + сегмент s3 (нормализованный путь)
+#  - РФ-плоскость: Рутуб API через прокси (байты)
+# Лог: /home/ubuntu/u-relay/monitor2h.log, сводка: /home/ubuntu/u-relay/monitor2h.summary
 set -u
 BASE="/home/ubuntu/u-relay"
 LOG="$BASE/monitor2h.log"
 SUM="$BASE/monitor2h.summary"
 END=$(( $(date +%s) + 7200 ))
-LAGS=0; CHECKS=0
+LAGS=0; SHIFTS=0; CHECKS=0
 : > "$LOG"
 UA="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+
+seg_age() { # $1=каталог внутри контейнера -> возраст новейшего seg_, 9999 если пусто
+  sudo -n docker exec u-relay sh -c "
+    d='/usr/share/nginx/html/live/$1/'
+    f=\$(ls -t \"\$d\" 2>/dev/null | grep ^seg_ | head -1)
+    [ -n \"\$f\" ] || { echo 9999; exit 0; }
+    m=\$(stat -c %Y \"\$d\$f\" 2>/dev/null || echo 0)
+    echo \$(( \$(date +%s) - m ))"
+}
+
+shift_age() { # $1=s2|s3 -> возраст последнего сегмента клиентского окна (цель ~7200с)
+  sudo -n docker exec u-relay sh -c "
+    f=\$(grep -oE 'seg_[0-9]+' /usr/share/nginx/html/live/${1}_720/index.m3u8 2>/dev/null | tail -1)
+    [ -n \"\$f\" ] || { echo 0; exit 0; }
+    m=\$(stat -c %Y /usr/share/nginx/html/live/${1}_720_raw/\$f.ts 2>/dev/null || echo 0)
+    echo \$(( \$(date +%s) - m ))"
+}
 
 while [ "$(date +%s)" -lt "$END" ]; do
   ts=$(date -u +%H:%M:%S)
   line="$ts"
-  # 1) серверная свежесть 3 выходов
-  st=""
-  for d in u_720 s2_720 s3_720; do
-    f="/usr/share/nginx/html/live/$d/"
-    seg=$(sudo -n docker exec u-relay sh -c "ls -t $f 2>/dev/null | grep ^seg_ | head -1")
-    if [ -n "$seg" ]; then
-      m=$(sudo -n docker exec u-relay stat -c %Y "/usr/share/nginx/html/live/$d/$seg" 2>/dev/null || echo 0)
-      age=$(( $(date +%s) - m ))
-      st="$st $d:${age}s"
-      if [ "$age" -gt 90 ]; then LAGS=$((LAGS+1)); line="$line LAG($d)"; fi
-    else
-      st="$st $d:N/A"; LAGS=$((LAGS+1))
-    fi
+  # u_720: клиентская свежесть (live)
+  a=$(seg_age u_720)
+  line="$line |u:${a}s"
+  [ "$a" -gt 90 ] && { LAGS=$((LAGS+1)); line="$line LAG(u)"; }
+  # s2/s3: raw-свежесть + сдвиг клиентского окна
+  for c in s2 s3; do
+    ra=$(seg_age "${c}_720_raw")
+    line="$line |${c}raw:${ra}s"
+    [ "$ra" -gt 90 ] && { LAGS=$((LAGS+1)); line="$line LAG(${c})"; }
+    n=$(shift_age "$c")
+    line="$line |${c}shift:${n}s"
+    [ "$n" -lt 7110 ] && { SHIFTS=$((SHIFTS+1)); line="$line SHIFT-LOW(${c})"; }
   done
-  line="$line |srv[$st]"
-  # 2) путь зрителя через туннель
+  # путь зрителя через туннель
   T=$(tail -1 "$BASE/current-url.txt" 2>/dev/null | tr -d '[:space:]')
-  code=$(curl -s -o /dev/null -m 12 -w '%{http_code}' "$T/live/u_720/index.m3u8" 2>/dev/null)
-  line="$line |tun:$code"
-  # 3) РФ-плоскость: API через прокси
+  for d in u_720 s2_720 s3_720; do
+    code=$(curl -s -o /dev/null -m 12 -w '%{http_code}' "$T/live/$d/index.m3u8" 2>/dev/null)
+    line="$line |tun$code"
+  done
+  S=$(curl -s -m 10 "$T/live/s3_720/index.m3u8" 2>/dev/null | grep "720_raw" | tail -1 | tr -d "\r" | sed "s|../s3_720_raw/||")
+  [ -n "$S" ] && { sc=$(curl -s -o /dev/null -m 15 -w '%{http_code}' "$T/live/s3_720_raw/$S" 2>/dev/null); line="$line |seg$sc"; }
+  # РФ-плоскость
   b=$(curl -s -m 20 -x http://127.0.0.1:10809 -A "$UA" -H "Referer: https://rutube.ru/" "https://rutube.ru/api/play/options/5c9327074e25ca86f3111d4085cbbb65/?format=json" 2>/dev/null | wc -c)
   line="$line |api:${b}b"
   CHECKS=$((CHECKS+1))
@@ -44,17 +63,10 @@ while [ "$(date +%s)" -lt "$END" ]; do
   sleep 55
 done
 
-# сводка
 {
-  echo "=== 2h мониторинг завершён $(date -u -Is) ==="
-  echo "проверок: $CHECKS, LAG-событий: $LAGS"
-  echo "по каналам (последний возраст):"
-  for d in u_720 s2_720 s3_720; do
-    f="/usr/share/nginx/html/live/$d/"
-    seg=$(sudo -n docker exec u-relay sh -c "ls -t $f 2>/dev/null | grep ^seg_ | head -1")
-    m=$(sudo -n docker exec u-relay stat -c %Y "/usr/share/nginx/html/live/$d/$seg" 2>/dev/null || echo 0)
-    echo "  $d: отставание $(( $(date +%s) - m ))с"
-  done
-  echo "tun: $(tail -1 $BASE/current-url.txt 2>/dev/null)"
-  echo "лаг-строки:"; grep -c "LAG" "$LOG" || true
+  echo "=== 2h мониторинг v2 завершён $(date -u -Is) ==="
+  echo "проверок: $CHECKS, LAG-событий: $LAGS, SHIFT-LOW: $SHIFTS"
+  echo "u_720 свежесть: $(seg_age u_720)с; s2 raw: $(seg_age s2_720_raw)с; s3 raw: $(seg_age s3_720_raw)с"
+  echo "сдвиг клиента: s2=$(shift_age s2)с, s3=$(shift_age s3)с (цель 7200с)"
+  echo "туннель: $(tail -1 $BASE/current-url.txt 2>/dev/null)"
 } > "$SUM"
