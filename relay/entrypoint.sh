@@ -63,43 +63,43 @@ hls_out() { # $1=dir — окно 12x6с=72с, чтобы плеер переж�
 DELAYED="s2 s3"
 DELAY_S=7200
 
-hls_out_raw() { # $1=dir — raw-ось для delayed-каналов: окно 1500x6с=2.5ч
+hls_out_raw() { # $1=dir — raw-ось для delayed-каналов: окно 2400x6с=4ч на диске.
+    # 2400, а не 1500: сдвиг клиента 1200 сегментов + запас 1200 — клиент,
+    # отставший/догоняющий, никогда не упирается в уже удалённый delete_segments'ом файл.
     mkdir -p "$LIVE/${1}_raw"
-    echo -f hls -hls_time 6 -hls_list_size 1500 -hls_flags delete_segments+append_list \
+    echo -f hls -hls_time 6 -hls_list_size 2400 -hls_flags delete_segments+append_list \
         -hls_segment_filename "$LIVE/${1}_raw/seg_%05d.ts" "$LIVE/${1}_raw/index.m3u8"
 }
 
-gen_delayed() { # $1=prefix — клиентский index.m3u8: сегменты raw с возрастом >= DELAY_S, окно 12.
-    # Сдвиг КОНСТАНТЕН = DELAY_S (2ч): окно = сегменты age ∈ [DELAY_S, DELAY_S+72]
-    # и скользит за живым краем. Пока ось моложе 2ч — live-хвост (сдвиг 72с);
-    # при достижении 2ч окно единожды перескакивает на задержку и дальше стабильно.
+gen_delayed() { # $1=prefix — клиентский index.m3u8: окно 20 сегментов на отставании
+    # 1200 сегментов (2ч) от КРАЯ ЗАПИСИ по НОМЕРУ (не по mtime — устойчиво к паузам
+    # записи и мержу старых/новых осей). Окно всегда целиком внутри дискового окна
+    # ffmpeg (2400) — никаких удалённых файлов и дыр в sequence.
     local p=$1
     local raw="$LIVE/${p}_720_raw/index.m3u8" out="$LIVE/${p}_720/index.m3u8"
     [ -s "$raw" ] || return 0
-    local now=$(date +%s) inf line name m age buf="" bufLive="" count=0
+    # край записи = последний сегмент в raw-index (ffmpeg-порядок)
+    local edge name inf buf="" line n first last
+    edge=$(grep -oE "seg_[0-9]+" "$raw" | tail -1 | tr -dc 0-9)
+    edge=$((10#$edge))
+    [ "$edge" -lt 1220 ] && return 0   # ось моложе 2ч: манифест не трогаем (нет прыжков)
+    # окно: [edge-1219 .. edge-1200] — 20 сегментов, скользит за краем на 2ч
+    local lo=$((edge-1219)) hi=$((edge-1200))
+    # вырезаем EXTINF-пары для диапазона одним проходом
     while IFS= read -r line; do
         case "$line" in
             \#EXTINF*) inf="$line";;
             seg_*.ts)
-                name="$line"
-                m=$(stat -c %Y "$LIVE/${p}_720_raw/$name" 2>/dev/null) || { inf=""; continue; }
-                age=$((now-m))
-                if [ "$age" -ge "$DELAY_S" ]; then
+                name="$line"; n=$((10#$(printf '%s' "$name" | tr -dc 0-9)))
+                if [ "$n" -ge "$lo" ] && [ "$n" -le "$hi" ]; then
                     buf="$buf"$'\n'"$inf"$'\n'"../${p}_720_raw/$name"
-                    count=$((count+1))
-                else
-                    bufLive="$bufLive"$'\n'"$inf"$'\n'"../${p}_720_raw/$name"
                 fi
                 inf=""
                 ;;
         esac
     done < "$raw"
     local body
-    if [ "$count" -ge 20 ]; then
-        body=$(printf '%s' "$buf" | tail -40)        # стабильная 2ч-задержка: окно 20 сегментов (120с запас)
-    else
-        body=$(printf '%s' "$bufLive" | tail -40)    # ось моложе 2ч: live-хвост
-    fi
+    body=$(printf '%s' "$buf" | tail -40)
     [ -z "$body" ] && return 0
     local firstseq
     firstseq=$(printf '%s' "$body" | grep -oE "seg_[0-9]+\.ts" | head -1 | tr -dc 0-9)
