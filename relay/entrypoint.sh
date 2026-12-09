@@ -95,10 +95,10 @@ gen_delayed() { # $1=prefix — клиентский index.m3u8: сегмент�
         esac
     done < "$raw"
     local body
-    if [ "$count" -ge 12 ]; then
-        body=$(printf '%s' "$buf" | tail -24)        # стабильная 2ч-задержка: окно скользит за краем
+    if [ "$count" -ge 20 ]; then
+        body=$(printf '%s' "$buf" | tail -40)        # стабильная 2ч-задержка: окно 20 сегментов (120с запас)
     else
-        body=$(printf '%s' "$bufLive" | tail -24)    # ось моложе 2ч: live-хвост
+        body=$(printf '%s' "$bufLive" | tail -40)    # ось моложе 2ч: live-хвост
     fi
     [ -z "$body" ] && return 0
     local firstseq
@@ -341,7 +341,9 @@ sleep 4
 run_rutube_stream "b3019a8983105f5e33f038246f860c32" "s3" "Rutube 24/7 (канал №3)"      "720:enc720d" &
 sleep 4
 
-( while true; do regen_root_playlist; sleep 30; done ) &
+# regen каждые 10с: окно движется мелкими шагами, клиент не упирается
+# в край на 30с между обновлениями (квантование окна = периодические фризы)
+( while true; do regen_root_playlist; sleep 10; done ) &
 
 # Watchdog зомби-энкодеров: ffmpeg жив, а сегменты канала застряли >3 мин
 # (мёртвый инпут при живом процессе, как в инциденте 2026-12-08) — kill, цикл перепланирует
