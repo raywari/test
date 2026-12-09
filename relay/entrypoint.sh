@@ -83,13 +83,13 @@ gen_delayed() { # $1=prefix — клиентский index.m3u8: сегмент�
                 name="$line"
                 m=$(stat -c %Y "$LIVE/${p}_720_raw/$name" 2>/dev/null) || { inf=""; continue; }
                 age=$((now-m))
-                inf=""
                 if [ "$age" -ge "$DELAY_S" ]; then
                     bufA="$bufA"$'\n'"$inf"$'\n'"../${p}_720_raw/$name"
                     countA=$((countA+1))
                 else
                     bufB="$bufB"$'\n'"$inf"$'\n'"../${p}_720_raw/$name"
                 fi
+                inf=""
                 ;;
         esac
     done < "$raw"
