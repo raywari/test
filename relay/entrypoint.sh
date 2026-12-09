@@ -76,7 +76,7 @@ gen_delayed() { # $1=prefix — клиентский index.m3u8: сегмент�
     local p=$1
     local raw="$LIVE/${p}_720_raw/index.m3u8" out="$LIVE/${p}_720/index.m3u8"
     [ -s "$raw" ] || return 0
-    local now=$(date +%s) inf line name m age buf="" count=0 minage=$DELAY_S
+    local now=$(date +%s) inf line name m age buf="" bufLive="" count=0
     while IFS= read -r line; do
         case "$line" in
             \#EXTINF*) inf="$line";;
@@ -84,9 +84,11 @@ gen_delayed() { # $1=prefix — клиентский index.m3u8: сегмент�
                 name="$line"
                 m=$(stat -c %Y "$LIVE/${p}_720_raw/$name" 2>/dev/null) || { inf=""; continue; }
                 age=$((now-m))
-                if [ "$age" -ge "$minage" ]; then
+                if [ "$age" -ge "$DELAY_S" ]; then
                     buf="$buf"$'\n'"$inf"$'\n'"../${p}_720_raw/$name"
                     count=$((count+1))
+                else
+                    bufLive="$bufLive"$'\n'"$inf"$'\n'"../${p}_720_raw/$name"
                 fi
                 inf=""
                 ;;
@@ -94,7 +96,9 @@ gen_delayed() { # $1=prefix — клиентский index.m3u8: сегмент�
     done < "$raw"
     local body
     if [ "$count" -ge 12 ]; then
-        body=$(printf '%s' "$buf" | tail -24)    # 12 сегментов с максимальным доступным запасом
+        body=$(printf '%s' "$buf" | tail -24)        # стабильная 2ч-задержка: окно скользит за краем
+    else
+        body=$(printf '%s' "$bufLive" | tail -24)    # ось моложе 2ч: live-хвост
     fi
     [ -z "$body" ] && return 0
     local firstseq
