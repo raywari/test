@@ -183,6 +183,7 @@ gen_delayed() { # $1=prefix — клиентский index.m3u8: окно 20 с�
     firstseq=$((10#$firstseq))
     local tmp
     tmp=$(mktemp "${out}.XXXXXX") || return 1
+    chmod 644 "$tmp"
     {
         echo "#EXTM3U"
         echo "#EXT-X-VERSION:3"
