@@ -18,7 +18,8 @@ LIVE="$ROOT/live"
 mkdir -p "$LIVE"
 
 # Состояние (кэш мастеров, lastre, last_edge) — volume /var/lib/relay-state.
-STATE="/var/lib/relay-state"
+# Состояние (кэш мастеров, lastre, last_edge) — volume /mnt/state (монтируется в контейнер).
+STATE="/mnt/state"; [ -d "$STATE" ] || STATE="$LIVE"
 mkdir -p "$STATE"
 
 # Атомарная запись: stdin -> временный файл в той же директории -> mv -f.
@@ -119,7 +120,7 @@ gen_delayed() { # $1=prefix — клиентский index.m3u8: окно 20 с�
         return 0
     fi
     edge=$((10#$edge))
-    local last_edge_file="$STATE/last_edge"
+    local last_edge_file="$STATE/last_edge_$p"
     local last_edge=-1
     if [ -s "$last_edge_file" ]; then
         last_edge=$(cat "$last_edge_file")
@@ -165,7 +166,7 @@ gen_delayed() { # $1=prefix — клиентский index.m3u8: окно 20 с�
     for l in "${pairs[@]}"; do
         case "$l" in
             ../*)
-                f="$LIVE/${p}_720_raw/${l#../}"
+                f="$LIVE/${l#../}"
                 if [ ! -s "$f" ]; then
                     echo "[$(date -u +%T)] $p: сегмент ${l#../} отсутствует/пуст" >&2
                     bad=1
