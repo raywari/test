@@ -111,7 +111,7 @@ gen_delayed() { # $1=prefix — клиентский index.m3u8: окно 20 с�
     if [ ! -s "$raw" ]; then
         return 0
     fi
-    local edge name inf line n count=0
+    local edge name inf='' line n digits firstseq='' count=0
     local -a pairs=()
     local pending_disc=0
     edge=$(grep -oE "seg_[0-9]+" "$raw" | tail -1 | tr -dc 0-9) || edge=""
@@ -136,7 +136,7 @@ gen_delayed() { # $1=prefix — клиентский index.m3u8: окно 20 с�
     local lo=$((edge-1219)) hi=$((edge-1200))
     while IFS= read -r line; do
         case "$line" in
-            \#EXT-X-DISCONTINUITY*)
+            \#EXT-X-DISCONTINUITY)
                 pending_disc=1
                 ;;
             \#EXTINF*)
@@ -144,16 +144,19 @@ gen_delayed() { # $1=prefix — клиентский index.m3u8: окно 20 с�
                 ;;
             seg_*.ts)
                 name="$line"
-                n=$((10#$(printf '%s' "$name" | tr -dc 0-9)))
+                digits=${name#seg_}; digits=${digits%.ts}
+                [[ $digits =~ ^[0-9]{1,16}$ ]] || return 0
+                n=$((10#$digits))
                 if [ "$n" -ge "$lo" ] && [ "$n" -le "$hi" ]; then
+                    [[ -n $inf && $n -eq $((lo+count)) ]] || return 0
+                    if [ -z "$firstseq" ]; then firstseq=$n; fi
                     if [ "$pending_disc" -eq 1 ]; then
                         pairs+=("#EXT-X-DISCONTINUITY")
-                        pending_disc=0
                     fi
                     pairs+=("$inf" "../${p}_720_raw/$name")
                     count=$((count+1))
                 fi
-                inf=""
+                inf=""; pending_disc=0
                 ;;
         esac
     done < "$raw"
@@ -178,9 +181,7 @@ gen_delayed() { # $1=prefix — клиентский index.m3u8: окно 20 с�
     if [ "$bad" -eq 1 ]; then
         return 0
     fi
-    local firstseq
-    firstseq=$(printf '%s\n' "${pairs[@]}" | grep -oE "seg_[0-9]+\.ts" | head -1 | tr -dc 0-9) || firstseq=""
-    firstseq=$((10#$firstseq))
+    [[ -n $firstseq ]] || return 0
     local tmp
     tmp=$(mktemp "${out}.XXXXXX") || return 1
     chmod 644 "$tmp"
@@ -230,7 +231,7 @@ regen_root_playlist() { # корневой playlist.m3u: только реаль
                 *)  if [ -z "$title" ]; then title="$prefix"; fi ;;
             esac
             fbres=""
-            if [ -s "$LIVE/$prefix.map" ]; then fbres=$(grep -m1 "^${dir}=" "$LIVE/$prefix.map" 2>/dev/null | cut -d= -f2); fi
+            if [ -s "$LIVE/$prefix.map" ]; then fbres=$(grep -m1 "^${dir}=" "$LIVE/$prefix.map" 2>/dev/null | cut -d= -f2) || fbres=''; fi
             nowtxt=""
             if [ -r "/mnt/now/$prefix.json" ]; then nowtxt=$(sed -n 's/.*"now"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "/mnt/now/$prefix.json" 2>/dev/null | head -1); fi
             out+=$'\n'"#EXTINF:-1 tvg-logo=\"$logo\",$title — ${res}p${fbres:+ → $fbres fallback}${nowtxt:+ · $nowtxt} (relay)"$'\n'"live/$dir/index.m3u8"
@@ -468,13 +469,13 @@ sleep 4
     for dir in u_720 s2_720_raw s3_720_raw; do
         d="$LIVE/$dir/"
         if [ -d "$d" ]; then
-            newest=$(ls -t "$d" 2>/dev/null | grep "^seg_" | head -1)
+            newest=$(awk '/^seg_[0-9]+\.ts$/ {s=$0} END {if (s!="") print s}' "${d}index.m3u8" 2>/dev/null) || continue
             if [ -n "$newest" ]; then
                 m=$(stat -c %Y "$d$newest" 2>/dev/null) || continue
                 if [ $((now - m)) -le 180 ]; then continue; fi
                 pids=$(pgrep -f "$LIVE/$dir/seg_" 2>/dev/null) || continue
                 echo "[$(date -u +%T)] watchdog: $dir застрял ($((now-m))с) — убиваю ffmpeg (${pids})"
-                kill -9 $pids 2>/dev/null
+                kill -9 $pids 2>/dev/null || :
             fi
         fi
     done

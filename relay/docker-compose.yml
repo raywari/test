@@ -2,7 +2,9 @@ services:
   u-relay:
     build:
       context: ${BUILD_CONTEXT:-.}
-    container_name: ${CONTAINER_NAME:-hls-relay}
+    image: ${RELAY_IMAGE:-u-relay:latest}
+    pull_policy: build
+    container_name: ${CONTAINER_NAME:-u-relay}
     # host-сеть + nginx на 127.0.0.1:8080 => докер не трогает iptables/фаервол вообще
     network_mode: host
     restart: unless-stopped
@@ -10,12 +12,16 @@ services:
     environment:
       # другой канал Rutube: подставь свой VIDEO_ID
       - VIDEO_ID=5c9327074e25ca86f3111d4085cbbb65
-      - PROXY=http://127.0.0.1:10809
+      - PROXY_SOCKS_PORT=${PROXY_SOCKS_PORT:-10809}
+      - PROXY=${PROXY:-}
     volumes:
-      # состояние (кэш мастеров, lastre, last_edge) вне публичного корня nginx
-      - /home/ubuntu/u-relay-state:/var/lib/relay-state
+      # Те же три bind-монтажа, что на Oracle: служебные файлы приватны,
+      # сегменты/индексы переживают пересоздание; входной телегид read-only.
+      - ${RELAY_STATE_DIR:-/home/ubuntu/u-relay-state}:/mnt/state
+      - ${RELAY_STATE_DIR:-/home/ubuntu/u-relay-state}/live:/usr/share/nginx/html/live
+      - ${RELAY_NOW_DIR:-/home/ubuntu/u-now}:/mnt/now:ro
     healthcheck:
-      test: ["CMD", "curl", "-s", "--connect-timeout", "5", "-m", "5", "-o", "/dev/null", "-w", "%{http_code}", "http://127.0.0.1:8080/playlist.m3u"]
+      test: ["CMD", "curl", "-fsS", "--connect-timeout", "5", "-m", "5", "-o", "/dev/null", "http://127.0.0.1:8080/playlist.m3u"]
       interval: 30s
       timeout: 10s
       retries: 3

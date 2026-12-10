@@ -1,0 +1,24 @@
+[Unit]
+Description=Release recorded HLS by media time independently of the live ingest
+After=local-fs.target
+RequiresMountsFor=/home/ubuntu/u-relay-state/live
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+ExecStart=/usr/bin/python3 -B -u /usr/local/lib/u-relay/playout.py --live /home/ubuntu/u-relay-state/live
+Restart=always
+RestartSec=2
+NoNewPrivileges=yes
+ProtectHome=read-only
+ProtectSystem=strict
+ReadWritePaths=/home/ubuntu/u-relay-state/live/.playout
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+UMask=0022
+
+[Install]
+WantedBy=multi-user.target
